@@ -596,7 +596,7 @@ function ResultStep({ year, result, showMoney }: { year: number; result: RecapRe
             disabled={generating}
             className="btn-primary w-full flex items-center justify-center gap-2 text-sm disabled:opacity-40"
           >
-            <Share2 className="w-4 h-4" /> X에 올리기 ({images.length}장)
+            <Share2 className="w-4 h-4" /> 공유하기 ({images.length}장)
           </button>
           <div className="grid grid-cols-2 gap-2">
             <button
