@@ -131,15 +131,6 @@ export function computeRecap(schedules: RecapSchedule[], state: RecapState): Rec
   const totalSchedules = Math.max(pastSchedules.length, attended.length);
   const attendRate = totalSchedules ? Math.round((attended.length / totalSchedules) * 100) : 0;
 
-  // 올해 셋리스트에 몇 번 나온 곡인지
-  const songAppear = new Map<string, number>();
-  const withSetlist = schedules.filter(s => s.setlist.length > 0);
-  for (const s of withSetlist) {
-    for (const id of new Set(s.setlist.map(i => i.songId))) songAppear.set(id, (songAppear.get(id) ?? 0) + 1);
-  }
-  const appear = (id: string) => songAppear.get(id) ?? 0;
-  // 장인 곡: 셋리스트 절반 이상에 나오는 곡(매번 하는 곡)은 빼고 내가 제일 많이 들은 곡
-  const topSongRaw = heard.find(h => withSetlist.length > 0 && appear(h.songId) / withSetlist.length < 0.5) ?? null;
 
   const heardTitles = new Set(heard.map(h => songKey(h.title)));
   const rareSong = RARE_SONGS.find(t => heardTitles.has(songKey(t))) ?? null;
@@ -164,7 +155,6 @@ export function computeRecap(schedules: RecapSchedule[], state: RecapState): Rec
   const outsideSeoul = attended.filter(s => !s.isOverseas && (s.city ?? '').trim() && !CAPITAL_AREA.test(s.city ?? '')).length;
 
   const { title, badges } = pickTitles({
-    topSong: topSongRaw ? { title: topSongRaw.title, count: topSongRaw.count } : null,
     uniqueSongs: heardMap.size,
     rareSong,
     newAlbumComplete,
@@ -210,7 +200,6 @@ const FESTIVAL = /페스티벌|페벌/;
 const BROADCAST = /방송|라디오/;
 
 interface TitleStats {
-  topSong: { title: string; count: number } | null;
   uniqueSongs: number;
   rareSong: string | null; // 들은 레어곡 이름
   newAlbumComplete: boolean;
@@ -242,8 +231,6 @@ const TITLE_RULES: { title: RecapTitle | ((t: TitleStats) => RecapTitle); test: 
     test: t => t.newAlbumComplete },
   { title: { emoji: '🎫', name: '단콘 개근러', desc: '단콘을 하나도 놓치지 않았어요' },
     test: t => t.concertTotal >= 2 && t.concertAttended >= t.concertTotal },
-  { title: t => ({ emoji: '🔁', name: `${t.topSong!.title} 장인`, desc: `이 곡만 ${t.topSong!.count}번 들었어요` }),
-    test: t => !!t.topSong && t.topSong.count >= 8 },
   { title: t => ({ emoji: '🦄', name: '레어곡 사냥꾼', desc: `「${t.rareSong}」까지 들었어요` }),
     test: t => !!t.rareSong },
   { title: { emoji: '🎪', name: '페스티벌 헌터', desc: '잔디밭과 스탠딩의 주인' },
