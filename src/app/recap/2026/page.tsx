@@ -21,13 +21,44 @@ export const metadata: Metadata = {
   },
 };
 
+// 카드 이름 바용 짧은 이름: aliases 첫 항목 → 제목의 [ ] 안 내용 → 없으면 null(원래 제목 사용)
+function shortTitleOf(s: { title: string; aliases?: unknown }): string | null {
+  const list = Array.isArray(s.aliases)
+    ? (s.aliases as unknown[]).map(String)
+    : typeof s.aliases === 'string' ? s.aliases.split(',') : [];
+  const alias = list.map(a => a.trim()).find(Boolean);
+  if (alias) return alias;
+  const m = s.title.match(/\[([^\]]+)\]/);
+  return m ? m[1].trim() : null;
+}
+
+// 국내 공연장 영문 표기를 한글로 통일 (해외 공연은 그대로)
+const VENUE_KO: [RegExp, string][] = [
+  [/musinsa\s*garage/i, '무신사 개러지'],
+  [/ticket\s*link\s*live\s*arena/i, '티켓링크 라이브 아레나'],
+  [/kintex\s*hall\s*([\d\s\-~·,]+)/i, '킨텍스 $1홀'],
+  [/^kintex$/i, '킨텍스'],
+  [/yes24\s*live\s*hall/i, 'YES24 라이브홀'],
+  [/olympic\s*hall/i, '올림픽홀'],
+  [/rolling\s*hall/i, '롤링홀'],
+  [/blue\s*square/i, '블루스퀘어'],
+  [/kt&g\s*sangsangmadang/i, 'KT&G 상상마당'],
+];
+function normalizeVenue(venue: string): string {
+  const v = (venue ?? '').trim();
+  for (const [re, ko] of VENUE_KO) {
+    if (re.test(v)) return v.replace(re, ko).replace(/\s+홀/, '홀').replace(/\s{2,}/g, ' ').trim();
+  }
+  return v;
+}
+
 export default async function RecapPage() {
   // 결산은 사이트 비공개 일정(방송 녹화 등)까지 포함한다
   const [{ data: schedulesRaw }] = await Promise.all([
     supabaseServer
       .from('schedules')
       .select(`
-        id, title, titleeng, performancedate, venue, city, posterurl,
+        id, title, titleeng, aliases, performancedate, venue, city, posterurl,
         is_public, is_overseas, is_major, ticket_price,
         schedule_types(type_name, icon),
         setlists(song_id, order, songs(id, title))
@@ -57,8 +88,9 @@ export default async function RecapPage() {
   const schedules: RecapSchedule[] = ((schedulesRaw ?? []) as any[]).map(s => ({
     id: s.id,
     title: s.title,
+    shortTitle: shortTitleOf(s),
     date: String(s.performancedate).slice(0, 10),
-    venue: s.venue,
+    venue: s.is_overseas ? s.venue : normalizeVenue(s.venue),
     city: s.city ?? null,
     posterUrl: findPoster(s),
     isPublic: s.is_public !== false,

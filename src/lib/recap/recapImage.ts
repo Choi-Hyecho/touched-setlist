@@ -24,22 +24,6 @@ function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
   return t + '…';
 }
 
-// 글자 단위로 최대 2줄 (넘치면 말줄임)
-function wrap2(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
-  if (ctx.measureText(text).width <= maxW) return [text];
-  let l1 = '';
-  const chars = Array.from(text);
-  let i = 0;
-  for (; i < chars.length; i++) {
-    if (ctx.measureText(l1 + chars[i]).width > maxW) break;
-    l1 += chars[i];
-  }
-  // 가능하면 공백에서 끊기
-  const sp = l1.lastIndexOf(' ');
-  if (sp > l1.length * 0.5) { i = Array.from(l1.slice(0, sp)).length + 1; l1 = l1.slice(0, sp); }
-  return [l1, ellipsize(ctx, chars.slice(i).join(''), maxW)];
-}
-
 function fitFont(ctx: CanvasRenderingContext2D, text: string, font: (size: number) => string, maxW: number, max: number, min: number) {
   for (let size = max; size >= min; size -= 1) {
     ctx.font = font(size);
@@ -152,6 +136,31 @@ function drawShine(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.fillRect(x, y, w, h);
 }
 
+// 무지개 홀로 포일 (★★ 이상): 대각선 무지개 반복 띠 + 좌상단 하이라이트, color-dodge 합성
+function drawHoloFoil(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, opacity: number) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'color-dodge';
+  ctx.globalAlpha = opacity;
+  // 115° 방향 반복 그라데이션 (캔버스엔 repeating-gradient가 없어 색 정지점을 여러 번 반복)
+  const rad = (115 - 90) * Math.PI / 180;
+  const len = w * Math.abs(Math.cos(rad)) + h * Math.abs(Math.sin(rad));
+  const cx = x + w / 2, cy = y + h / 2;
+  const dx = Math.cos(rad) * len / 2, dy = Math.sin(rad) * len / 2;
+  const g = ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
+  const colors = ['rgba(255,0,128,0.27)', 'rgba(255,215,0,0.27)', 'rgba(0,255,213,0.27)', 'rgba(123,97,255,0.27)'];
+  const cycles = 3;
+  const steps = cycles * colors.length;
+  for (let i = 0; i <= steps; i++) g.addColorStop(i / steps, colors[i % colors.length]);
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, w, h);
+  const rg = ctx.createRadialGradient(x + w * 0.3, y + h * 0.2, 0, x + w * 0.3, y + h * 0.2, Math.max(w, h) * 0.5);
+  rg.addColorStop(0, 'rgba(255,255,255,0.33)');
+  rg.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = rg;
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+}
+
 const STARS: Record<Rarity, number> = { normal: 1, rare: 2, platinum: 3 };
 
 // 트레이딩 카드: 테두리 → 포스터 창 → 아래 이름판(제목 · 날짜/장소 · 카드 번호 · 등급 별)
@@ -179,7 +188,7 @@ export function drawPhotoCard(
   ctx.restore();
 
   // 카드 몸체 (어두운 판)
-  const bx = x + t, by = y + t, bw = w - t * 2, bh = h - t * 2, br = Math.max(2, r - t * 0.6);
+  const bx = x + t, by = y + t, bw = w - t * 2, bh = h - t * 2, br = Math.max(3, r * 0.7);
   ctx.save();
   roundRectPath(ctx, bx, by, bw, bh, br);
   ctx.clip();
@@ -191,7 +200,7 @@ export function drawPhotoCard(
 
   // 포스터 창
   const m = bw * 0.05;
-  const wx = bx + m, wy = by + m, ww = bw - m * 2, wh = bh * 0.66;
+  const wx = bx + m, wy = by + m, ww = bw - m * 2, wh = bh * 0.7;
   const wr = Math.max(2, bw * 0.03);
   ctx.save();
   roundRectPath(ctx, wx, wy, ww, wh, wr);
@@ -215,23 +224,8 @@ export function drawPhotoCard(
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
     ctx.fillText(s.typeIcon ?? '🎵', wx + ww / 2, wy + wh / 2);
   }
-  // 등급별 홀로/광택 (포스터 창)
-  if (rarity === 'platinum') {
-    ctx.globalCompositeOperation = 'overlay';
-    const holo = ctx.createLinearGradient(wx, wy + wh, wx + ww, wy);
-    holo.addColorStop(0, 'rgba(120,200,255,0.45)');
-    holo.addColorStop(0.35, 'rgba(255,170,230,0.4)');
-    holo.addColorStop(0.65, 'rgba(255,240,150,0.35)');
-    holo.addColorStop(1, 'rgba(180,255,220,0.45)');
-    ctx.fillStyle = holo;
-    ctx.fillRect(wx, wy, ww, wh);
-    ctx.globalCompositeOperation = 'source-over';
-    drawShine(ctx, wx, wy, ww, wh, 0.3);
-  } else if (rarity === 'rare') {
-    drawShine(ctx, wx, wy, ww, wh, 0.2);
-  } else {
-    drawShine(ctx, wx, wy, ww, wh, 0.07);
-  }
+  // 일반 카드는 은은한 광택만 (홀로는 ★★ 이상 카드 전체에 아래에서)
+  if (rarity === 'normal') drawShine(ctx, wx, wy, ww, wh, 0.07);
   ctx.restore();
   // 창 테두리
   ctx.strokeStyle = rarity === 'normal' ? color : 'rgba(255,255,255,0.55)';
@@ -244,7 +238,7 @@ export function drawPhotoCard(
   // 이름판
   const pad = m;
   const plateTop = wy + wh + m * 0.9;
-  const titleFs = Math.max(12, Math.round(bw * 0.078));
+  const titleFs = Math.max(12, Math.round(bw * 0.085));
   const metaFs = Math.max(9, Math.round(bw * 0.052));
   const smallFs = Math.max(8, Math.round(bw * 0.046));
   const textW = bw - pad * 2;
@@ -253,13 +247,12 @@ export function drawPhotoCard(
   ctx.textAlign = 'left';
   ctx.font = `700 ${titleFs}px ${KR}`;
   ctx.fillStyle = '#ffffff';
-  const lines = wrap2(ctx, s.title, textW);
-  const lineH = titleFs * 1.18;
-  lines.forEach((line, i) => ctx.fillText(line, bx + pad, plateTop + i * lineH));
+  // 이름 바는 한 줄 고정 (짧은 이름이 있으면 그걸 사용)
+  ctx.fillText(ellipsize(ctx, s.shortTitle || s.title, textW), bx + pad, plateTop);
 
   ctx.font = `500 ${metaFs}px ${KR}`;
   ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  const metaY = plateTop + lines.length * lineH + titleFs * 0.2;
+  const metaY = plateTop + titleFs * 1.38;
   ctx.fillText(ellipsize(ctx, `${formatDot(s.date)} · ${s.venue}`, textW), bx + pad, metaY);
 
   // 맨 아래 줄: 카드 번호 / 등급 별
@@ -281,15 +274,28 @@ export function drawPhotoCard(
   ctx.fillStyle = starColor;
   ctx.fillText('★'.repeat(STARS[rarity]), bx + bw - pad, footY - smallFs * 0.12);
 
-  // 몸체 전체 은은한 광택 (레어 이상)
-  if (rarity !== 'normal') drawShine(ctx, bx, by, bw, bh, rarity === 'platinum' ? 0.1 : 0.06);
   ctx.restore();
 
-  // 테두리 안쪽 하이라이트
-  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-  ctx.lineWidth = 1;
-  roundRectPath(ctx, bx, by, bw, bh, br);
+  // 테두리 두 겹: 색 테두리 안쪽에 얇은 밝은 선 (인쇄물 느낌)
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+  ctx.lineWidth = Math.max(1.2, w * 0.007);
+  roundRectPath(ctx, bx - 0.5, by - 0.5, bw + 1, bh + 1, br);
   ctx.stroke();
+  // 바깥 가장자리 살짝 어둡게
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = 1;
+  roundRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r);
+  ctx.stroke();
+
+  // ★★ 이상: 카드 전체 무지개 홀로 포일 + 광택
+  if (rarity !== 'normal') {
+    ctx.save();
+    roundRectPath(ctx, x, y, w, h, r);
+    ctx.clip();
+    drawHoloFoil(ctx, x, y, w, h, rarity === 'platinum' ? 0.7 : 0.5);
+    drawShine(ctx, x, y, w, h, rarity === 'platinum' ? 0.16 : 0.1);
+    ctx.restore();
+  }
 }
 
 // ── 바인더 페이지 ────────────────────────────────────────────
@@ -331,6 +337,13 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
       ctx.stroke();
     });
 
+    // 링 띠 옆 페이지 가장자리 그림자
+    const edge = ctx.createLinearGradient(spineW, 0, spineW + 36, 0);
+    edge.addColorStop(0, 'rgba(0,0,0,0.55)');
+    edge.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = edge;
+    ctx.fillRect(spineW, 0, 36, H);
+
     const left = spineW + 16;
     const right = W - 18;
 
@@ -341,29 +354,30 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
     // 헤더: RECAP. / TOUCHED 2026
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
-    ctx.font = `800 60px ${MONT}`;
+    // 첫 장(통계)과 같은 크기
+    ctx.font = `800 88px ${MONT}`;
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('RECAP', left, 40);
+    ctx.fillText('RECAP', left, 36);
     const rw = ctx.measureText('RECAP').width;
     ctx.fillStyle = RED;
-    ctx.fillText('.', left + rw + 2, 40);
+    ctx.fillText('.', left + rw + 2, 36);
     ctx.textAlign = 'right';
-    ctx.font = `800 26px ${MONT}`;
+    ctx.font = `800 34px ${MONT}`;
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.fillText('TOUCHED', right, 44);
-    ctx.font = `500 22px ${MONO}`;
+    ctx.fillText('TOUCHED', right, 48);
+    ctx.font = `500 26px ${MONO}`;
     ctx.fillStyle = 'rgba(255,255,255,0.4)';
-    ctx.fillText(pages.length > 1 ? `${opts.year} · ${pageIdx + 1}/${pages.length}` : String(opts.year), right, 78);
+    ctx.fillText(pages.length > 1 ? `${opts.year} · ${pageIdx + 1}/${pages.length}` : String(opts.year), right, 92);
 
     ctx.strokeStyle = 'rgba(255,255,255,0.08)';
     ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(left, 122); ctx.lineTo(right, 122); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(left, 146); ctx.lineTo(right, 146); ctx.stroke();
     ctx.strokeStyle = RED;
     ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(left, 122); ctx.lineTo(left + 52, 122); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(left, 146); ctx.lineTo(left + 52, 146); ctx.stroke();
 
     // 포켓 그리드
-    const gridTop = 140, gridBottom = H - 64;
+    const gridTop = 162, gridBottom = H - 60;
     const gap = 10;
     const pocketPad = 6;
     let cellH = (gridBottom - gridTop - gap * (rows - 1)) / rows;
@@ -387,32 +401,65 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
       const px = gx + col * (cellW + gap);
       const py = gy + row * (cellH + gap);
 
-      // 포켓 (비닐)
+      // 포켓 (비닐) 바탕
       roundRectPath(ctx, px, py, cellW, cellH, 10);
-      ctx.fillStyle = 'rgba(255,255,255,0.035)';
+      const pocketBg = ctx.createLinearGradient(0, py, 0, py + cellH);
+      pocketBg.addColorStop(0, 'rgba(255,255,255,0.05)');
+      pocketBg.addColorStop(1, 'rgba(255,255,255,0.025)');
+      ctx.fillStyle = pocketBg;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.09)';
       ctx.lineWidth = 1;
       ctx.stroke();
 
       const item = page.items[i];
       if (item) {
+        // 카드마다 ±0.5~1° 랜덤 회전 (id 기반이라 다시 만들어도 같은 각도)
+        const seed = Array.from(item.id).reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7 + i);
+        const mag = 0.5 + ((seed % 1000) / 1000) * 0.5;
+        const angle = ((seed >> 10) & 1 ? 1 : -1) * mag * Math.PI / 180;
+        const ccx = px + cellW / 2, ccy = py + cellH / 2;
+        ctx.save();
+        ctx.translate(ccx, ccy);
+        ctx.rotate(angle);
+        ctx.translate(-ccx, -ccy);
         drawPhotoCard(ctx, item, posters[page.start + i], px + pocketPad, py + pocketPad, cardW, {
           no: page.start + i + 1, total: cards.length, year: opts.year,
         });
+        ctx.restore();
       }
 
-      // 비닐 반사광
+      // 비닐 광택: 위에서 아래로 흐려지는 흰 그라데이션 + 대각선 반사
       ctx.save();
       roundRectPath(ctx, px, py, cellW, cellH, 10);
       ctx.clip();
+      const sheen = ctx.createLinearGradient(0, py, 0, py + cellH * 0.45);
+      sheen.addColorStop(0, 'rgba(255,255,255,0.13)');
+      sheen.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sheen;
+      ctx.fillRect(px, py, cellW, cellH * 0.45);
       const glare = ctx.createLinearGradient(px, py, px + cellW, py + cellH);
-      glare.addColorStop(0, 'rgba(255,255,255,0.07)');
-      glare.addColorStop(0.3, 'rgba(255,255,255,0)');
-      glare.addColorStop(1, 'rgba(255,255,255,0)');
+      glare.addColorStop(0, 'rgba(255,255,255,0)');
+      glare.addColorStop(0.55, 'rgba(255,255,255,0)');
+      glare.addColorStop(0.62, 'rgba(255,255,255,0.05)');
+      glare.addColorStop(0.7, 'rgba(255,255,255,0)');
       ctx.fillStyle = glare;
       ctx.fillRect(px, py, cellW, cellH);
       ctx.restore();
+
+      // 포켓 입구 선 (위 테두리)
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(px + 10, py + 1);
+      ctx.lineTo(px + cellW - 10, py + 1);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px + 10, py + 3);
+      ctx.lineTo(px + cellW - 10, py + 3);
+      ctx.stroke();
     }
 
     drawFooter(ctx, opts.year);

@@ -9,6 +9,7 @@ export interface RecapSetlistItem {
 export interface RecapSchedule {
   id: string;
   title: string;
+  shortTitle: string | null; // 카드 이름 바용 짧은 이름 (aliases 첫 항목 또는 [ ] 안 내용)
   date: string;          // yyyy-MM-dd
   venue: string;
   city: string | null;
