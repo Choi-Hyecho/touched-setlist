@@ -173,9 +173,9 @@ interface TitleStats {
 
 const TITLE_RULES: { title: RecapTitle; test: (t: TitleStats) => boolean; badge?: boolean }[] = [
   { title: { emoji: '👑', name: '터치드 그 자체', desc: '올해 모든 일정을 함께했어요' },
-    test: t => t.count >= 1 && t.attendRate >= 90 },
+    test: t => t.count >= 1 && t.attendRate >= 95 },
   { title: { emoji: '🏅', name: '프로 출석러', desc: '거의 모든 스케줄에 함께했어요' },
-    test: t => t.attendRate >= 80 && t.attendRate < 90 },
+    test: t => t.attendRate >= 80 && t.attendRate < 95 },
   { title: { emoji: '✈️', name: '국경 없는 터치드 사랑', desc: '바다 건너까지 따라갔어요' },
     test: t => t.overseas >= 2 },
   { title: { emoji: '🎫', name: '단콘 개근러', desc: '단독 콘서트는 하나도 안 놓쳤어요' },

@@ -66,6 +66,28 @@ function loadPoster(url: string | null): Promise<HTMLImageElement | null> {
   return imageCache.get(url)!;
 }
 
+// 트위모지(오픈소스 이모지 이미지) 주소: 코드포인트를 16진수로, 변형 선택자(FE0F)는 뺀다
+function twemojiUrl(emoji: string) {
+  const cps = Array.from(emoji)
+    .map(ch => ch.codePointAt(0)!.toString(16))
+    .filter(h => h !== 'fe0f');
+  return `https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/72x72/${cps.join('-')}.png`;
+}
+
+// 이모지 이미지가 있으면 그림, 없으면 글자로 (x, y = 왼쪽 위)
+function drawEmoji(ctx: CanvasRenderingContext2D, emoji: string, img: HTMLImageElement | null, x: number, y: number, size: number) {
+  if (img) {
+    ctx.drawImage(img, x, y, size, size);
+    return;
+  }
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+  ctx.fillText(emoji, x, y);
+  ctx.restore();
+}
+
 function newCanvas() {
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
@@ -125,6 +147,19 @@ function frameFill(ctx: CanvasRenderingContext2D, rarity: Rarity, x: number, y: 
 }
 
 
+function addRoundRect(p: Path2D, x: number, y: number, w: number, h: number, r: number) {
+  p.moveTo(x + r, y);
+  p.lineTo(x + w - r, y);
+  p.arcTo(x + w, y, x + w, y + r, r);
+  p.lineTo(x + w, y + h - r);
+  p.arcTo(x + w, y + h, x + w - r, y + h, r);
+  p.lineTo(x + r, y + h);
+  p.arcTo(x, y + h, x, y + h - r, r);
+  p.lineTo(x, y + r);
+  p.arcTo(x, y, x + r, y, r);
+  p.closePath();
+}
+
 // 방향(deg, CSS linear-gradient 기준)에 맞는 그라데이션 선분
 function angledGradient(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, deg: number) {
   const rad = (deg - 90) * Math.PI / 180;
@@ -137,7 +172,7 @@ function angledGradient(ctx: CanvasRenderingContext2D, x: number, y: number, w: 
 // 얇은 무지개 줄무늬 (110°, 색당 1.5%) — overlay로 은박에 얹기
 function drawRainbowStripes(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   const colors = ['#ff8fc7', '#ffd977', '#8dffcf', '#84c2ff', '#c7a2ff'];
-  const band = 0.015;
+  const band = 0.02;
   const g = angledGradient(ctx, x, y, w, h, 110);
   let p = 0, i = 0;
   while (p < 1) {
@@ -150,7 +185,7 @@ function drawRainbowStripes(ctx: CanvasRenderingContext2D, x: number, y: number,
   }
   ctx.save();
   // 얇게 색을 한 번 깔고(normal) overlay로 금속 질감과 섞기 — overlay만으로는 은박 위에서 너무 옅음
-  ctx.globalAlpha = 0.6;
+  ctx.globalAlpha = 0.85;
   ctx.fillStyle = g;
   ctx.fillRect(x, y, w, h);
   ctx.globalCompositeOperation = 'overlay';
@@ -162,10 +197,10 @@ function drawRainbowStripes(ctx: CanvasRenderingContext2D, x: number, y: number,
 // 반짝이: 9px 간격 작은 흰 점 (overlay, 50%)
 function drawSparkles(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   ctx.save();
-  ctx.globalCompositeOperation = 'overlay';
-  ctx.globalAlpha = 0.5;
+  ctx.globalCompositeOperation = 'screen';
+  ctx.globalAlpha = 0.75;
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  const step = 9;
+  const step = 7;
   for (let yy = y + step / 2; yy < y + h; yy += step) {
     for (let xx = x + step / 2; xx < x + w; xx += step) {
       ctx.beginPath();
@@ -270,7 +305,7 @@ export function drawPhotoCard(
   const rarity = rarityOf(s);
   const color = typeColor(s.typeName);
   const r = w * 0.06;
-  const t = Math.max(5, w * 0.045); // 바깥 테두리 두께
+  const t = Math.max(5, w * (rarity === 'platinum' ? 0.06 : 0.045)); // 바깥 테두리 두께 (플래티넘은 두껍게)
 
   // 그림자 + 바깥 테두리
   ctx.save();
@@ -287,10 +322,11 @@ export function drawPhotoCard(
   const bx = x + t, by = y + t, bw = w - t * 2, bh = h - t * 2, br = Math.max(3, r * 0.7);
   if (rarity !== 'normal') {
     ctx.save();
-    ctx.beginPath();
-    roundRectPath(ctx, x, y, w, h, r);
-    roundRectPath(ctx, bx, by, bw, bh, br);
-    ctx.clip('evenodd');
+    // roundRectPath는 매번 beginPath를 해서 두 도형을 합칠 수 없으므로 Path2D로 테두리 띠를 만든다
+    const ring = new Path2D();
+    addRoundRect(ring, x, y, w, h, r);
+    addRoundRect(ring, bx, by, bw, bh, br);
+    ctx.clip(ring, 'evenodd');
     if (rarity === 'platinum') {
       drawRainbowStripes(ctx, x, y, w, h);
       drawSparkles(ctx, x, y, w, h);
@@ -303,10 +339,12 @@ export function drawPhotoCard(
   ctx.save();
   roundRectPath(ctx, bx, by, bw, bh, br);
   ctx.clip();
+  // 포스터 대표색을 밝게 쓰되, 흰 글씨가 읽히도록 밝기 상한(위 0.38 / 아래 0.26)을 둔다
   const tone = posterTone(poster) ?? hexToRgb(color);
+  const lum = Math.max(0.01, luminance(tone));
   const body = ctx.createLinearGradient(bx, by, bx, by + bh);
-  body.addColorStop(0, darken(tone, 0.6));
-  body.addColorStop(1, darken(tone, 0.84));
+  body.addColorStop(0, darken(tone, Math.max(0.12, 1 - 0.38 / lum)));
+  body.addColorStop(1, darken(tone, Math.max(0.3, 1 - 0.26 / lum)));
   ctx.fillStyle = body;
   ctx.fillRect(bx, by, bw, bh);
 
@@ -475,10 +513,10 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
     const cols = 4;
     const rows = 3;
 
-    // 바인더 속지 배경 (극야 네이비 — 실버 테두리가 고급스럽게 보이게)
+    // 바인더 속지 배경 (차분한 회색)
     const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#16213a');
-    bg.addColorStop(1, '#0a1122');
+    bg.addColorStop(0, '#3a3a3f');
+    bg.addColorStop(1, '#2a2a2f');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
@@ -609,6 +647,10 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
 // ── 통계 페이지 ─────────────────────────────────────────────
 export async function renderStatsImage(result: RecapResult, opts: { year: number; showMoney: boolean }): Promise<string> {
   await ensureFonts();
+  // 칭호 이모지는 기기마다 캔버스 이모지 글꼴이 달라 안 나오는 경우가 있어 이미지로 그린다
+  const emojis = [result.title.emoji, ...result.badges.map(b => b.emoji)];
+  const emojiImgs = new Map<string, HTMLImageElement | null>();
+  await Promise.all(emojis.map(async e => { emojiImgs.set(e, await loadPoster(twemojiUrl(e))); }));
   const { canvas, ctx } = newCanvas();
 
   ctx.fillStyle = '#0a0a0a';
@@ -716,10 +758,8 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
     ctx.stroke();
 
     const ex = left + 36;
+    drawEmoji(ctx, result.title.emoji, emojiImgs.get(result.title.emoji) ?? null, ex, y + 36, 64);
     ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.font = `64px sans-serif`;
-    ctx.fillText(result.title.emoji, ex, y + 68);
     ctx.textBaseline = 'top';
 
     const tx = ex + 96;
@@ -738,15 +778,18 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
       const cy = y + 132;
       ctx.font = `600 20px ${KR}`;
       result.badges.forEach(b => {
-        const label = `${b.emoji} ${b.name}`;
-        const cw = ctx.measureText(label).width + 28;
+        const es = 20; // 이모지 크기
+        const cw = es + 6 + ctx.measureText(b.name).width + 28;
         if (cx + cw > left + innerW - 24) return;
         roundRectPath(ctx, cx, cy, cw, 32, 16);
         ctx.fillStyle = 'rgba(255,255,255,0.07)';
         ctx.fill();
+        drawEmoji(ctx, b.emoji, emojiImgs.get(b.emoji) ?? null, cx + 14, cy + 6, es);
+        ctx.font = `600 20px ${KR}`;
         ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(label, cx + 14, cy + 17);
+        ctx.fillText(b.name, cx + 14 + es + 6, cy + 17);
         ctx.textBaseline = 'top';
         cx += cw + 10;
       });
