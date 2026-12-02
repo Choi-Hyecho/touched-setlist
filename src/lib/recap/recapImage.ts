@@ -482,32 +482,9 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // 왼쪽 바인더 링 구멍
-    const spineW = 44;
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.fillRect(0, 0, spineW, H);
-    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
-    ctx.beginPath(); ctx.moveTo(spineW, 0); ctx.lineTo(spineW, H); ctx.stroke();
-    [0.2, 0.4, 0.6, 0.8].forEach(p => {
-      const hy = H * p;
-      ctx.beginPath();
-      ctx.arc(spineW / 2, hy, 9, 0, Math.PI * 2);
-      ctx.fillStyle = '#050505';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    });
-
-    // 링 띠 옆 페이지 가장자리 그림자
-    const edge = ctx.createLinearGradient(spineW, 0, spineW + 36, 0);
-    edge.addColorStop(0, 'rgba(0,0,0,0.55)');
-    edge.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = edge;
-    ctx.fillRect(spineW, 0, 36, H);
-
-    const left = spineW + 16;
-    const right = W - 18;
+    // 좌우 대칭 여백 (링 구멍 없이 가운데 정렬)
+    const left = 40;
+    const right = W - 40;
 
     // 상단 빨간 띠 (통계 이미지와 동일)
     ctx.fillStyle = RED;
