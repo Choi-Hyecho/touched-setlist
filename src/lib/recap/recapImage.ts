@@ -778,8 +778,32 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
   y += 118;
   divider(y);
 
+  // ── 세로 배치 계산: 각 섹션 높이를 먼저 정하고, 남는 공간을 섹션 간격(g)과 월별 그래프 높이에 나눈다
+  const STATS_H = 110;
+  // 칭호 박스 안쪽: 위아래 패딩 / 줄 위치 (설명과 뱃지 사이를 가장 넓게)
+  const BOX_PAD = 36;
+  const T_LABEL = BOX_PAD;                // "2026 나의 칭호" (20px)
+  const T_NAME = T_LABEL + 24 + 12;       // 칭호 이름 (44px)
+  const T_DESC = T_NAME + 52 + 10;        // 설명 (22px)
+  const T_BADGE = T_DESC + 28 + 16;       // 뱃지 줄 (32px)
+  const hasBadges = result.badges.length > 0;
+  const boxH = (hasBadges ? T_BADGE + 32 : T_DESC + 28) + BOX_PAD;
+  const CHART_TOP = 48;                   // 섹션 제목 → 그래프
+  const CHART_BOTTOM = 34;                // 그래프 아래 월 숫자
+  const LEGEND_ROW = 46;
+  const legendRows = Math.max(1, Math.ceil(Math.min(6, result.byType.length) / 3));
+  const TYPE_H = 44 + 18 + 30 + legendRows * LEGEND_ROW - (LEGEND_ROW - 28);
+  const contentBottom = pY + pH - 26 - 24; // 푸터 글자 윗선
+  const avail = contentBottom - y;
+  const fixed = STATS_H + boxH + CHART_TOP + CHART_BOTTOM + TYPE_H;
+  const GAPS = 7; // 헤더선→통계, 통계→칭호, 칭호→구분선, 구분선→월별, 월별→구분선, 구분선→종류, 종류→푸터
+  let g = 34;
+  let chartH = avail - fixed - GAPS * g;
+  if (chartH > 320) { g += (chartH - 320) / GAPS; chartH = 320; }
+  if (chartH < 200) { g = Math.max(24, (avail - fixed - 200) / GAPS); chartH = avail - fixed - GAPS * g; }
+
   // 숫자 요약
-  y += 32;
+  y += g;
   const stats: { label: string; value: string; unit: string }[] = [
     { label: '모은 카드', value: String(result.attendedCount), unit: '장' },
     { label: '도감 완성도', value: String(result.attendedCount), unit: `/ ${result.totalSchedules} (${result.attendRate}%)` },
@@ -805,11 +829,10 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
     ctx.fillText(s.unit, x + vw + 6, valueY + size - 30);
   });
 
-  y += 140;
+  y += STATS_H + g;
 
   // 칭호 카드
   {
-    const boxH = result.badges.length ? 200 : 160; // 아래 여백 넉넉히
     const boxR = 20;
     roundRectPath(ctx, left, y, innerW, boxH, boxR);
     const tg = ctx.createLinearGradient(left, y, left + innerW, y + boxH);
@@ -822,24 +845,25 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
     ctx.stroke();
 
     const ex = left + 36;
-    drawEmoji(ctx, result.title.emoji, emojiImgs.get(result.title.emoji) ?? null, ex, y + 36, 64);
+    // 이모지는 칭호 글자 묶음(라벨~설명) 가운데에 맞춤
+    drawEmoji(ctx, result.title.emoji, emojiImgs.get(result.title.emoji) ?? null, ex, y + (T_LABEL + T_DESC + 28) / 2 - 32, 64);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
 
     const tx = ex + 96;
     ctx.font = `600 20px ${KR}`;
     ctx.fillStyle = 'rgba(240,90,90,0.9)';
-    ctx.fillText(`${opts.year} 나의 칭호`, tx, y + 26);
+    ctx.fillText(`${opts.year} 나의 칭호`, tx, y + T_LABEL);
     ctx.font = `800 44px ${KR}`;
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(ellipsize(ctx, result.title.name, innerW - (tx - left) - 32), tx, y + 54);
+    ctx.fillText(ellipsize(ctx, result.title.name, innerW - (tx - left) - 32), tx, y + T_NAME);
     ctx.font = `500 22px ${KR}`;
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    ctx.fillText(ellipsize(ctx, result.title.desc, innerW - (tx - left) - 32), tx, y + 104);
+    ctx.fillText(ellipsize(ctx, result.title.desc, innerW - (tx - left) - 32), tx, y + T_DESC);
 
-    if (result.badges.length) {
+    if (hasBadges) {
       let cx = tx;
-      const cy = y + 132;
+      const cy = y + T_BADGE;
       ctx.font = `600 20px ${KR}`;
       result.badges.forEach(b => {
         const es = 20; // 이모지 크기
@@ -858,12 +882,12 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
         cx += cw + 10;
       });
     }
-    y += boxH + 30;
+    y += boxH + g;
   }
   divider(y);
 
   // 월별 그래프
-  y += 30;
+  y += g;
   sectionLabel('월별 공연', y);
   const maxMonth = Math.max(...result.byMonth);
   if (maxMonth > 0) {
@@ -876,9 +900,8 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
     ctx.fillStyle = '#ffffff';
     ctx.fillText(`${busiest}월 · ${maxMonth}회`, right, y + 1);
   }
-  y += 48;
+  y += CHART_TOP;
   {
-    const chartH = result.badges.length ? 196 : 236;
     const slot = innerW / 12;
     const barW = Math.min(44, slot * 0.58);
     // 가이드 선
@@ -915,12 +938,12 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
       ctx.fillStyle = isMax ? '#ffffff' : 'rgba(255,255,255,0.38)';
       ctx.fillText(String(i + 1), cx, y + chartH + 12);
     });
-    y += chartH + 50;
+    y += chartH + CHART_BOTTOM + g;
   }
   divider(y);
 
   // 공연 종류
-  y += 30;
+  y += g;
   sectionLabel('공연 종류', y);
   y += 44;
   const total = Math.max(1, result.attendedCount);
@@ -938,14 +961,14 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
     bx += w;
   });
   ctx.restore();
-  y += barH + 22;
+  y += barH + 30;
 
   // 범례 (3열)
   const legendCols = 3;
   const legendW = innerW / legendCols;
   result.byType.slice(0, 6).forEach((t, i) => {
     const lx = left + (i % legendCols) * legendW;
-    const ly = y + Math.floor(i / legendCols) * 38;
+    const ly = y + Math.floor(i / legendCols) * LEGEND_ROW;
     ctx.beginPath();
     ctx.arc(lx + 8, ly + 13, 7, 0, Math.PI * 2);
     ctx.fillStyle = typeColor(t.typeName);
@@ -959,9 +982,6 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
     ctx.fillStyle = 'rgba(255,255,255,0.5)';
     ctx.fillText(`${t.count}`, lx + legendW - 28, ly + 2);
   });
-  const legendRows = Math.max(1, Math.ceil(Math.min(6, result.byType.length) / legendCols));
-  y += legendRows * 38 + 6;
-
 
   drawFooter(ctx, opts.year, pY + pH - 26);
   return canvas.toDataURL('image/png');
