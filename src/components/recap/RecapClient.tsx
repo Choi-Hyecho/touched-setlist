@@ -44,7 +44,7 @@ function saveState(year: number, state: RecapState) {
 }
 
 // ── 공유 ─────────────────────────────────────────────────────
-const hashtags = (year: number) => `#TOUCHED_${year}`;
+const hashtags = (year: number) => `#터치드${year}결산 #TOUCHED_RECAP${year} #터치드 #TOUCHED`;
 
 function isMobileDevice() {
   const ua = navigator.userAgent;
