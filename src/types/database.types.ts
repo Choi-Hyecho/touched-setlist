@@ -33,6 +33,10 @@ export interface Database {
           schedule_type_id: number | null;
           posterurl: string | null;
           remarks: string | null;
+          is_public: boolean;
+          ticket_price: number | null;
+          is_overseas: boolean;
+          is_major: boolean;
           created_by: string | null;
           created_at: string;
           updated_at: string;

@@ -21,6 +21,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     .from('schedules')
     .select('title, performancedate, venue, posterurl')
     .eq('id', id)
+    .eq('is_public', true)
     .single();
 
   const data = raw as { title: string; performancedate: string; venue: string; posterurl: string | null } | null;
@@ -73,6 +74,7 @@ export default async function PerformancePage({ params }: PageProps) {
       )
     `)
     .eq('id', id)
+    .eq('is_public', true)
     .single();
 
   if (error || !raw) notFound();

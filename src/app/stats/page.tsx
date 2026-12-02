@@ -41,6 +41,7 @@ export default async function StatsPage({
       .gte('performancedate', `${year}-01-01`)
       .lte('performancedate', endDate)
       .neq('schedule_type_id', 5)
+      .eq('is_public', true)
       .order('performancedate', { ascending: true }),
     supabaseServer
       .from('songs')

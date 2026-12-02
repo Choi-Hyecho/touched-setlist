@@ -33,6 +33,7 @@ export async function GET(request: NextRequest) {
       .from('schedules')
       .select('id, title, performancedate')
       .in('id', scheduleIds)
+      .eq('is_public', true)
       .gte('performancedate', `${STAT_YEARS[0]}-01-01`)
       .lte('performancedate', `${STAT_YEARS[STAT_YEARS.length - 1]}-12-31`)
       .order('performancedate', { ascending: false }),
@@ -40,12 +41,14 @@ export async function GET(request: NextRequest) {
       .from('schedules')
       .select('id, title, performancedate')
       .in('id', scheduleIds)
+      .eq('is_public', true)
       .order('performancedate', { ascending: false })
       .limit(1),
     supabaseServer
       .from('schedules')
       .select('id, title, performancedate, venue, city')
       .in('id', scheduleIds)
+      .eq('is_public', true)
       .order('performancedate', { ascending: false }),
   ]);
 

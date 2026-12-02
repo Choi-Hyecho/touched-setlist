@@ -9,6 +9,7 @@ export async function GET(request: NextRequest) {
     .from('schedules')
     .select('id, title, titleeng, performancedate, posterurl')
     .or(`title.ilike.%${q}%,titleeng.ilike.%${q}%,aliases.ilike.%${q}%`)
+    .eq('is_public', true)
     .order('performancedate', { ascending: false })
     .limit(10);
 

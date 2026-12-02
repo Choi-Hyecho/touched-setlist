@@ -1,0 +1,372 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { Check, Loader, Download, RotateCcw, Lock } from 'lucide-react';
+import {
+  computeRecap, rarityOf, typeColor, formatMdWeekday, formatWon,
+  EMPTY_RECAP_STATE,
+  type RecapSchedule, type RecapState, type RecapResult,
+} from '@/lib/recap/compute';
+import { renderBinderPages, renderStatsImage } from '@/lib/recap/recapImage';
+
+type Step = 'check' | 'result';
+
+const STEPS: { key: Step; label: string }[] = [
+  { key: 'check', label: '다녀온 공연 체크' },
+  { key: 'result', label: '결산 이미지' },
+];
+
+function storageKey(year: number) {
+  return `touched-recap-${year}`;
+}
+
+function loadState(year: number): RecapState {
+  try {
+    const raw = window.localStorage.getItem(storageKey(year));
+    if (!raw) return EMPTY_RECAP_STATE;
+    const parsed = JSON.parse(raw) as Partial<RecapState>;
+    return { attended: parsed.attended && typeof parsed.attended === 'object' ? parsed.attended : {} };
+  } catch {
+    return EMPTY_RECAP_STATE;
+  }
+}
+
+function saveState(year: number, state: RecapState) {
+  try {
+    window.localStorage.setItem(storageKey(year), JSON.stringify(state));
+  } catch {
+    // 저장 불가 환경(시크릿 모드 등) — 화면에서는 계속 동작
+  }
+}
+
+const sectionTitle = 'font-bold text-white text-sm uppercase tracking-widest';
+
+export default function RecapClient({ year, schedules }: { year: number; schedules: RecapSchedule[] }) {
+  const [state, setState] = useState<RecapState>(EMPTY_RECAP_STATE);
+  const [loaded, setLoaded] = useState(false);
+  const [step, setStep] = useState<Step>('check');
+
+  useEffect(() => {
+    setState(loadState(year));
+    setLoaded(true);
+  }, [year]);
+
+  useEffect(() => {
+    if (loaded) saveState(year, state);
+  }, [loaded, year, state]);
+
+  const result = useMemo(() => computeRecap(schedules, state), [schedules, state]);
+
+  const goStep = (s: Step) => {
+    setStep(s);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleReset = () => {
+    if (!window.confirm('체크한 공연을 모두 지울까요?')) return;
+    setState(EMPTY_RECAP_STATE);
+  };
+
+  return (
+    <div className="space-y-5 pb-28">
+      {/* 타이틀 */}
+      <div className="space-y-2">
+        <h1 className="text-2xl font-extrabold text-white" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+          {year} RECAP<span className="text-touched-primary">.</span>
+        </h1>
+        <p className="text-sm text-white/55 leading-relaxed">
+          올해 다녀온 터치드 공연을 체크하면, 포스터로 만든 나만의 포토카드 바인더와 연말결산 이미지를 만들어 드려요.
+        </p>
+        <p className="text-[11px] text-white/35 flex items-center gap-1">
+          <Lock className="w-3 h-3" /> 입력한 내용은 이 기기 브라우저에만 저장되고 서버로 전송되지 않아요.
+        </p>
+      </div>
+
+      {/* 단계 탭 */}
+      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl border border-white/[0.06]" style={{ background: 'rgba(255,255,255,0.03)' }}>
+        {STEPS.map((s, i) => {
+          const active = step === s.key;
+          return (
+            <button
+              key={s.key}
+              type="button"
+              onClick={() => goStep(s.key)}
+              className="py-2 rounded-lg text-xs font-semibold transition-all"
+              style={{
+                background: active ? 'rgba(230,45,45,0.14)' : 'transparent',
+                color: active ? '#F05A5A' : 'rgba(255,255,255,0.45)',
+              }}
+            >
+              <span className="mr-1" style={{ fontFamily: 'JetBrains Mono, monospace' }}>{i + 1}</span>
+              {s.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {step === 'check' && <CheckStep schedules={schedules} state={state} setState={setState} />}
+      {step === 'result' && <ResultStep year={year} result={result} />}
+
+      <button
+        type="button"
+        onClick={handleReset}
+        className="w-full flex items-center justify-center gap-1.5 text-xs text-white/30 hover:text-white/60 py-2 transition"
+      >
+        <RotateCcw className="w-3 h-3" /> 처음부터 다시 하기
+      </button>
+
+      {/* 하단 고정 바 */}
+      <div className="fixed bottom-0 inset-x-0 z-40 border-t border-white/[0.08]" style={{ background: 'rgba(15,15,15,0.95)', backdropFilter: 'blur(8px)' }}>
+        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
+          <div className="flex-1 min-w-0 text-xs text-white/60 leading-snug">
+            <span className="text-white font-semibold">{result.attendedCount}개</span> 공연
+            <span className="text-white/25 mx-1.5">·</span>
+            <span className="text-white font-semibold">{formatWon(result.totalSpent)}</span>
+          </div>
+          {step === 'check' ? (
+            <button
+              type="button"
+              onClick={() => goStep('result')}
+              disabled={result.attendedCount === 0}
+              className="btn-primary text-sm px-5 disabled:opacity-40"
+            >
+              결산 보기
+            </button>
+          ) : (
+            <button type="button" onClick={() => goStep('check')} className="btn-secondary text-sm px-4">
+              공연 수정
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── 1단계: 다녀온 공연 체크 + 공연비 ──────────────────────────────
+function CheckStep({
+  schedules, state, setState,
+}: { schedules: RecapSchedule[]; state: RecapState; setState: React.Dispatch<React.SetStateAction<RecapState>> }) {
+  const byMonth = useMemo(() => {
+    const map = new Map<number, RecapSchedule[]>();
+    for (const s of schedules) {
+      const m = Number(s.date.slice(5, 7));
+      if (!map.has(m)) map.set(m, []);
+      map.get(m)!.push(s);
+    }
+    return Array.from(map.entries()).sort((a, b) => a[0] - b[0]);
+  }, [schedules]);
+
+  const toggle = (s: RecapSchedule) => {
+    setState(prev => {
+      const attended = { ...prev.attended };
+      if (s.id in attended) delete attended[s.id];
+      else attended[s.id] = s.ticketPrice ?? null;
+      return { ...prev, attended };
+    });
+  };
+
+  const setPrice = (id: string, value: string) => {
+    const digits = value.replace(/[^0-9]/g, '');
+    setState(prev => ({ ...prev, attended: { ...prev.attended, [id]: digits ? Number(digits) : null } }));
+  };
+
+  if (schedules.length === 0) {
+    return <p className="text-sm text-white/40 text-center py-16">등록된 공연이 없어요.</p>;
+  }
+
+  return (
+    <div className="space-y-6">
+      {byMonth.map(([month, list]) => (
+        <section key={month} className="space-y-2">
+          <h2 className="text-xs font-semibold text-white/40 px-1" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+            {month}월
+          </h2>
+          <ul className="space-y-2">
+            {list.map(s => {
+              const checked = s.id in state.attended;
+              const price = state.attended[s.id];
+              const rarity = rarityOf(s);
+              const color = typeColor(s.typeName);
+              return (
+                <li
+                  key={s.id}
+                  className="rounded-xl border transition-colors overflow-hidden"
+                  style={{
+                    background: checked ? 'rgba(230,45,45,0.07)' : 'rgba(255,255,255,0.03)',
+                    borderColor: checked ? 'rgba(230,45,45,0.3)' : 'rgba(255,255,255,0.07)',
+                    borderLeft: `3px solid ${color}`,
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggle(s)}
+                    className="w-full flex items-center gap-3 px-3 py-3 text-left"
+                    aria-pressed={checked}
+                  >
+                    <span
+                      className="w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition-all"
+                      style={{
+                        background: checked ? '#E62D2D' : 'transparent',
+                        borderColor: checked ? '#E62D2D' : 'rgba(255,255,255,0.2)',
+                      }}
+                    >
+                      {checked && <Check className="w-3.5 h-3.5 text-white" strokeWidth={3} />}
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="flex items-center gap-1.5 text-[11px] flex-wrap">
+                        <span style={{ fontFamily: 'JetBrains Mono, monospace', color: 'rgba(240,90,90,0.8)' }}>
+                          {formatMdWeekday(s.date)}
+                        </span>
+                        {s.typeName && (
+                          <span style={{ color }}>{s.typeIcon ? `${s.typeIcon} ` : ''}{s.typeName}</span>
+                        )}
+                        {rarity !== 'normal' && (
+                          <span
+                            className="px-1.5 rounded text-[9px] font-extrabold tracking-wider"
+                            style={{
+                              fontFamily: 'Montserrat, sans-serif',
+                              background: rarity === 'platinum'
+                                ? 'linear-gradient(120deg,#f4f6f8,#9aa3ad,#eef3ff,#c7b8e6)'
+                                : 'linear-gradient(120deg,#f7e3a1,#c9962e,#fbe9a8)',
+                              color: rarity === 'platinum' ? '#2b2f36' : '#3a2600',
+                            }}
+                          >
+                            {rarity === 'platinum' ? 'PLATINUM' : 'RARE'}
+                          </span>
+                        )}
+                      </span>
+                      <span className="block text-sm font-semibold text-white/90 truncate mt-0.5">{s.title}</span>
+                      <span className="block text-[11px] text-white/35 truncate mt-0.5">
+                        {[s.venue, s.city].filter(Boolean).join(' · ')}
+                        {s.setlist.length > 0 && <span className="ml-1.5">· {s.setlist.length}곡</span>}
+                      </span>
+                    </span>
+                  </button>
+
+                  {checked && (
+                    <div className="px-3 pb-3 -mt-1 pl-11 flex items-center gap-2">
+                      <input
+                        value={price ?? ''}
+                        onChange={e => setPrice(s.id, e.target.value)}
+                        inputMode="numeric"
+                        placeholder="공연비 (무료면 비워두기)"
+                        className="input-field text-sm py-1.5 flex-1"
+                        aria-label={`${s.title} 공연비`}
+                      />
+                      <span className="text-xs text-white/40 w-24 text-right">{price ? formatWon(price) : '0원'}</span>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+// ── 2단계: 결산 이미지 (통계 + 포토카드 바인더) ─────────────────────
+function ResultStep({ year, result }: { year: number; result: RecapResult }) {
+  const [showMoney, setShowMoney] = useState(false);
+  const [statsImage, setStatsImage] = useState<string | null>(null);
+  const [binderImages, setBinderImages] = useState<string[]>([]);
+  const [generating, setGenerating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setGenerating(true);
+    setError(null);
+    Promise.all([renderStatsImage(result, { year, showMoney }), renderBinderPages(result, { year })])
+      .then(([stats, binder]) => {
+        if (cancelled) return;
+        setStatsImage(stats);
+        setBinderImages(binder);
+      })
+      .catch(() => { if (!cancelled) setError('이미지 생성 중 오류가 발생했어요.'); })
+      .finally(() => { if (!cancelled) setGenerating(false); });
+    return () => { cancelled = true; };
+  }, [result, year, showMoney]);
+
+  const images = useMemo(
+    () => [
+      ...(statsImage ? [{ url: statsImage, name: `touched-recap-${year}-stats.png`, label: '통계' }] : []),
+      ...binderImages.map((url, i) => ({
+        url,
+        name: `touched-recap-${year}-photocard${binderImages.length > 1 ? `-${i + 1}` : ''}.png`,
+        label: binderImages.length > 1 ? `포토카드 ${i + 1}/${binderImages.length}` : '포토카드',
+      })),
+    ],
+    [statsImage, binderImages, year],
+  );
+
+  const download = (url: string, name: string) => {
+    const link = document.createElement('a');
+    link.download = name;
+    link.href = url;
+    link.click();
+  };
+
+  const downloadAll = () => {
+    images.forEach((img, i) => setTimeout(() => download(img.url, img.name), i * 300));
+  };
+
+  if (result.attendedCount === 0) {
+    return <p className="text-sm text-white/40 text-center py-16">1단계에서 다녀온 공연을 먼저 체크해 주세요.</p>;
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-white/40">트위터에 사진 {Math.min(images.length, 4)}장으로 올리기 좋아요{images.length > 4 ? ' (4장씩 나눠 올려주세요)' : ''}.</p>
+        <label className="flex items-center gap-1.5 text-xs text-white/60 cursor-pointer flex-shrink-0">
+          <input type="checkbox" checked={showMoney} onChange={e => setShowMoney(e.target.checked)} className="accent-[#E62D2D]" />
+          공연비 표시
+        </label>
+      </div>
+      {error && <p className="text-xs text-red-400">{error}</p>}
+
+      {images.length === 0 && generating && (
+        <div className="w-full rounded-xl animate-pulse" style={{ aspectRatio: '4 / 5', background: 'rgba(255,255,255,0.04)' }} />
+      )}
+
+      {images.map(img => (
+        <div key={img.name} className="card space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className={sectionTitle} style={{ fontFamily: 'Montserrat, sans-serif' }}>{img.label}</h2>
+            <button
+              type="button"
+              onClick={() => download(img.url, img.name)}
+              className="flex items-center gap-1 text-xs text-white/60 hover:text-white transition"
+            >
+              <Download className="w-3.5 h-3.5" /> 저장
+            </button>
+          </div>
+          <div className="relative">
+            <img
+              src={img.url}
+              alt={`${year} 터치드 연말결산 ${img.label}`}
+              className="w-full h-auto rounded-xl border border-white/[0.08]"
+              style={{ WebkitTouchCallout: 'default', opacity: generating ? 0.5 : 1 }}
+            />
+            {generating && <Loader className="w-5 h-5 animate-spin text-white/60 absolute inset-0 m-auto" />}
+          </div>
+        </div>
+      ))}
+
+      {images.length > 0 && (
+        <button
+          type="button"
+          onClick={downloadAll}
+          disabled={generating}
+          className="btn-primary w-full flex items-center justify-center gap-2 text-sm disabled:opacity-40"
+        >
+          <Download className="w-4 h-4" /> 전체 저장 ({images.length}장)
+        </button>
+      )}
+      <p className="text-[11px] text-white/30 text-center">모바일에서는 이미지를 길게 눌러 저장할 수도 있어요.</p>
+    </div>
+  );
+}

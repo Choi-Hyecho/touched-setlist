@@ -319,6 +319,10 @@ function NewScheduleSection() {
   const [posterurl, setPosterurl]         = useState('');
   const [description, setDescription]     = useState('');
   const [remarks, setRemarks]             = useState('');
+  const [isPublic, setIsPublic]           = useState(true);
+  const [isOverseas, setIsOverseas]       = useState(false);
+  const [isMajor, setIsMajor]             = useState(false);
+  const [ticketPrice, setTicketPrice]     = useState('');
   const [state, setState]                 = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [msg, setMsg]                     = useState('');
 
@@ -333,6 +337,13 @@ function NewScheduleSection() {
     setTitle(''); setTitleeng(''); setPerformancedate('');
     setVenue(''); setCity(''); setScheduleTypeId(null);
     setPosterurl(''); setDescription(''); setRemarks('');
+    setIsPublic(true); setIsOverseas(false); setIsMajor(false); setTicketPrice('');
+  };
+
+  // 방송 녹화·라디오는 기본적으로 사이트에 노출하지 않음 (연말 결산에만 표시)
+  const handleSelectType = (t: ScheduleType) => {
+    setScheduleTypeId(t.id);
+    setIsPublic(!/방송|라디오/.test(t.type_name));
   };
 
   const handleAdd = async () => {
@@ -344,7 +355,12 @@ function NewScheduleSection() {
         performancedate,
         venue: venue.trim(),
         schedule_type_id: scheduleTypeId,
+        is_public: isPublic,
+        is_overseas: isOverseas,
+        is_major: isMajor,
       };
+      const price = Number(ticketPrice.replace(/[^0-9]/g, ''));
+      if (ticketPrice.trim() && Number.isFinite(price)) body.ticket_price = price;
       if (titleeng.trim()) body.titleeng = titleeng.trim();
       if (city.trim()) body.city = city.trim();
       if (posterurl.trim()) body.posterurl = posterurl.trim();
@@ -407,7 +423,7 @@ function NewScheduleSection() {
               <button
                 key={t.id}
                 type="button"
-                onClick={() => setScheduleTypeId(t.id)}
+                onClick={() => handleSelectType(t)}
                 className="px-3 py-1.5 rounded-full text-xs font-semibold border transition-all"
                 style={
                   scheduleTypeId === t.id
@@ -420,6 +436,41 @@ function NewScheduleSection() {
             ))}
           </div>
         )}
+
+        {/* 사이트 노출 여부 */}
+        <label className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 border border-white/[0.08] cursor-pointer" style={{ background: 'rgba(255,255,255,0.03)' }}>
+          <span className="min-w-0">
+            <span className="block text-sm text-white/85">사이트에 표시</span>
+            <span className="block text-[11px] text-white/35 mt-0.5">
+              끄면 캘린더·공연 페이지·통계에 안 나오고 연말 결산에만 나와요 (방송 녹화 등)
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            checked={isPublic}
+            onChange={e => setIsPublic(e.target.checked)}
+            className="w-4 h-4 accent-[#E62D2D] flex-shrink-0"
+          />
+        </label>
+
+        {/* 연말 결산 포토카드 등급 */}
+        {([
+          { label: '해외 공연', desc: '연말 결산 포토카드가 플래티넘 등급으로 나와요', checked: isOverseas, set: setIsOverseas },
+          { label: '굵직한 행사', desc: '대형 페스티벌·국가 행사·시상식 → 레어 등급', checked: isMajor, set: setIsMajor },
+        ] as const).map(o => (
+          <label key={o.label} className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 border border-white/[0.08] cursor-pointer" style={{ background: 'rgba(255,255,255,0.03)' }}>
+            <span className="min-w-0">
+              <span className="block text-sm text-white/85">{o.label}</span>
+              <span className="block text-[11px] text-white/35 mt-0.5">{o.desc}</span>
+            </span>
+            <input
+              type="checkbox"
+              checked={o.checked}
+              onChange={e => o.set(e.target.checked)}
+              className="w-4 h-4 accent-[#E62D2D] flex-shrink-0"
+            />
+          </label>
+        ))}
       </div>
 
       {/* 장소 */}
@@ -458,6 +509,16 @@ function NewScheduleSection() {
           placeholder="포스터 URL"
           className="input-field text-sm"
         />
+        <input
+          value={ticketPrice}
+          onChange={e => setTicketPrice(e.target.value.replace(/[^0-9]/g, ''))}
+          inputMode="numeric"
+          placeholder="기본 티켓 가격 (원, 연말 결산 기본값)"
+          className="input-field text-sm"
+        />
+        {ticketPrice && (
+          <p className="text-[11px] text-white/35 -mt-1.5 px-1">{Number(ticketPrice).toLocaleString('ko-KR')}원</p>
+        )}
         <textarea
           value={description}
           onChange={e => setDescription(e.target.value)}

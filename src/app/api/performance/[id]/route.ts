@@ -26,6 +26,7 @@ export async function GET(
         )
       `)
       .eq('id', id)
+      .eq('is_public', true)
       .single();
 
     if (error) {

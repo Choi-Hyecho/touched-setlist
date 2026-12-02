@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
         *,
         schedule_types(id, type_name, icon)
       `)
+      .eq('is_public', true)
       .order('performancedate', { ascending: false });
 
     // 연도별 필터

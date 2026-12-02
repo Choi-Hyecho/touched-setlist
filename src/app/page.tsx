@@ -10,6 +10,7 @@ export default async function Home() {
       supabaseServer
         .from('schedules')
         .select('*, setlists(id)')
+        .eq('is_public', true)
         .gte('performancedate', '2025-01-01')
         .order('performancedate', { ascending: false }),
       supabaseServer
