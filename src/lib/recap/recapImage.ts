@@ -738,7 +738,7 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
   y += 32;
   const stats: { label: string; value: string; unit: string }[] = [
     { label: '모은 카드', value: String(result.attendedCount), unit: '장' },
-    { label: '도감 완성도', value: String(result.attendedCount), unit: `/ ${result.totalSchedules}` },
+    { label: '도감 완성도', value: String(result.attendedCount), unit: `/ ${result.totalSchedules} (${result.attendRate}%)` },
   ];
   if (opts.showMoney) stats.push({ label: '얼마나 썼지?', value: result.totalSpent.toLocaleString('ko-KR'), unit: '원' });
 
