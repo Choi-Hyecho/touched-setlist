@@ -79,7 +79,7 @@ export interface RecapResult {
 // 레어곡 (이 중 하나라도 들으면 '레어곡 사냥꾼') — 제목이 정확히 같은 곡만 (멤버 버전 등은 제외)
 const RARE_SONGS = ['눈덩이', 'Regret', 'Fix You'];
 // 요즘 페스티벌에서 자주 하는 극야 수록곡 (전부 들으면 '극야와 친해지는 중')
-const NEW_ALBUM_SONGS = ['Fallen Angel', 'Liar', '이 별', 'Save Me', '미아', 'Stay by My Side'];
+const NEW_ALBUM_SONGS = ['Fallen Angel', 'Liar', '이 별', 'Save Me', '미아', 'Stay by My Side', '영혼의 밤'];
 const songKey = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
 
 // 서울·수도권 (그 밖이면 '서울 밖으로'). '광주'는 광주광역시로 보고 경기 광주시만 수도권
