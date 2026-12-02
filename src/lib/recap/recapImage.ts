@@ -1,6 +1,6 @@
 import { SITE_LABEL, roundRectPath } from '@/lib/setlistPoster';
 import {
-  rarityOf, typeColor, formatDot,
+  rarityOf, rareSongOf, typeColor, formatDot,
   type RecapResult, type RecapSchedule, type Rarity,
 } from '@/lib/recap/compute';
 
@@ -217,6 +217,22 @@ function drawGlare(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.restore();
 }
 
+// 네 갈래 반짝이 (✨ 이모지는 기기마다 안 나올 수 있어 직접 그린다)
+function drawSparkle(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.shadowColor = 'rgba(255,220,140,0.9)';
+  ctx.shadowBlur = r * 1.2;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r);
+  ctx.quadraticCurveTo(cx, cy, cx + r, cy);
+  ctx.quadraticCurveTo(cx, cy, cx, cy + r);
+  ctx.quadraticCurveTo(cx, cy, cx - r, cy);
+  ctx.quadraticCurveTo(cx, cy, cx, cy - r);
+  ctx.fill();
+  ctx.restore();
+}
+
 // 카드 번호·id로 광택 위치 20~80%
 function glareOf(no: number, id: string) {
   const seed = Array.from(id).reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, no * 97);
@@ -378,8 +394,10 @@ export function drawPhotoCard(
   const lineH = titleFs * 1.18;
   ctx.font = `700 ${titleFs}px ${KR}`;
   const lines = wrap2(ctx, s.title, textW); // 원래 제목 그대로, 최대 2줄
+  const rareSong = rareSongOf(s); // 레어곡이 나온 공연이면 ✨ 표시 + 곡명 한 줄
   const footY = by + bh - pad - smallFs;
-  const metaY = footY - smallFs * 1.25 - metaFs;
+  const rareY = footY - smallFs * 1.25 - metaFs;
+  const metaY = rareSong ? rareY - metaFs * 1.4 : rareY;
   const plateTop = metaY - titleFs * 0.2 - lines.length * lineH;
 
   // 포스터 창: 같은 포스터를 흐리게 꽉 깔고, 원본은 비율이 많이 다르면 잘리지 않게 contain
@@ -436,6 +454,22 @@ export function drawPhotoCard(
     ctx.fillStyle = '#ffffff';
     ctx.fillText(label, bxp + bfs * 0.55, byp + bhgt / 2 + 0.5);
   }
+
+  // 레어곡 공연: 오른쪽 위 구석에 은은한 빛 + 반짝이 (테두리 등급과 별개)
+  if (rareSong) {
+    const cx = wx + ww - ww * 0.12, cy = wy + ww * 0.12;
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, ww * 0.45);
+    glow.addColorStop(0, 'rgba(255,236,170,0.45)');
+    glow.addColorStop(1, 'rgba(255,236,170,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = glow;
+    ctx.fillRect(wx, wy, ww, wh);
+    ctx.restore();
+    drawSparkle(ctx, cx, cy, ww * 0.075, '#fff6d6');
+    drawSparkle(ctx, cx - ww * 0.11, cy + ww * 0.08, ww * 0.035, '#fff6d6');
+    drawSparkle(ctx, cx + ww * 0.03, cy + ww * 0.12, ww * 0.025, '#fff6d6');
+  }
   ctx.restore();
 
   // 창 테두리: 인쇄된 그림처럼 아주 얇게
@@ -454,6 +488,16 @@ export function drawPhotoCard(
   ctx.font = `500 ${metaFs}px ${KR}`;
   ctx.fillStyle = 'rgba(255,255,255,0.6)';
   ctx.fillText(ellipsize(ctx, `${formatDot(s.date)} · ${s.venue}`, textW), bx + pad, metaY);
+
+  if (rareSong) {
+    const fs = Math.round(metaFs * 0.95);
+    const star = fs * 0.42;
+    drawSparkle(ctx, bx + pad + star, rareY + fs * 0.55, star, '#ffe39a');
+    ctx.font = `700 ${fs}px ${KR}`;
+    ctx.fillStyle = '#ffe39a';
+    ctx.textBaseline = 'top';
+    ctx.fillText(ellipsize(ctx, `레어곡 · ${rareSong}`, textW - star * 2.6), bx + pad + star * 2.6, rareY);
+  }
 
   // 맨 아래 줄: 카드 번호 / 등급 표시
   ctx.strokeStyle = 'rgba(255,255,255,0.1)';

@@ -76,11 +76,18 @@ export interface RecapResult {
   platinumCount: number;
 }
 
-// 레어곡 (이 중 하나라도 들으면 '레어곡 사냥꾼') — 제목이 정확히 같은 곡만 (멤버 버전 등은 제외)
-const RARE_SONGS = ['눈덩이', 'Regret', 'Fix You'];
+// 레어곡 — 제목이 정확히 같은 곡만 (멤버 버전 등은 제외)
+// 이 곡이 나온 공연 카드에 ✨ 레어곡 표시, 하나라도 들으면 '레어곡 사냥꾼'
+const RARE_SONGS = ['Regret', '눈덩이', 'Highlight (ver.샛별)', 'Fix You', '한밤의 뮤직'];
 // 요즘 페스티벌에서 자주 하는 극야 수록곡 (전부 들으면 '극야와 친해지는 중')
 const NEW_ALBUM_SONGS = ['Fallen Angel', 'Liar', '이 별', 'Save Me', '미아', 'Stay by My Side', '영혼의 밤'];
 const songKey = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
+const RARE_KEYS = new Set(RARE_SONGS.map(songKey));
+
+// 이 공연에 나온 레어곡 (없으면 null)
+export function rareSongOf(s: Pick<RecapSchedule, 'setlist'>): string | null {
+  return s.setlist.find(i => RARE_KEYS.has(songKey(i.title)))?.title ?? null;
+}
 
 // 서울·수도권 (그 밖이면 '서울 밖으로'). '광주'는 광주광역시로 보고 경기 광주시만 수도권
 const CAPITAL_AREA = /서울|인천|경기|수원|성남|분당|고양|일산|용인|부천|안산|안양|남양주|화성|평택|의정부|시흥|파주|김포|광명|광주시|하남|군포|오산|이천|구리|안성|의왕|양주|포천|여주|동두천|과천|가평|연천|seoul|incheon|gyeonggi|goyang|ilsan|suwon|seongnam|bucheon/i;
@@ -133,7 +140,7 @@ export function computeRecap(schedules: RecapSchedule[], state: RecapState): Rec
 
 
   const heardTitles = new Set(heard.map(h => songKey(h.title)));
-  const rareSong = RARE_SONGS.find(t => heardTitles.has(songKey(t))) ?? null;
+  const rareShows = attended.map(rareSongOf).filter((t): t is string => !!t);
   const newAlbumComplete = NEW_ALBUM_SONGS.every(t => heardTitles.has(songKey(t)));
 
   // 계절 (봄 3~5 / 여름 6~8 / 가을 9~11 / 겨울 12·1·2)
@@ -156,7 +163,8 @@ export function computeRecap(schedules: RecapSchedule[], state: RecapState): Rec
 
   const { title, badges } = pickTitles({
     uniqueSongs: heardMap.size,
-    rareSong,
+    rareSong: rareShows[0] ?? null,
+    rareShows: rareShows.length,
     newAlbumComplete,
     seasons,
     firstLast,
@@ -201,7 +209,8 @@ const BROADCAST = /방송|라디오/;
 
 interface TitleStats {
   uniqueSongs: number;
-  rareSong: string | null; // 들은 레어곡 이름
+  rareSong: string | null; // 들은 레어곡 이름 (처음 들은 것)
+  rareShows: number;       // 레어곡이 나온 공연을 몇 번 갔는지
   newAlbumComplete: boolean;
   seasons: number;
   firstLast: boolean;
@@ -231,7 +240,7 @@ const TITLE_RULES: { title: RecapTitle | ((t: TitleStats) => RecapTitle); test: 
     test: t => t.newAlbumComplete },
   { title: { emoji: '🎫', name: '단콘 개근러', desc: '단콘을 하나도 놓치지 않았어요' },
     test: t => t.concertTotal >= 2 && t.concertAttended >= t.concertTotal },
-  { title: t => ({ emoji: '🦄', name: '레어곡 사냥꾼', desc: `「${t.rareSong}」까지 들었어요` }),
+  { title: t => ({ emoji: '🦄', name: '레어곡 사냥꾼', desc: t.rareShows >= 2 ? `레어곡 공연을 ${t.rareShows}번 만났어요` : `「${t.rareSong}」까지 들었어요` }),
     test: t => !!t.rareSong },
   { title: { emoji: '🎪', name: '페스티벌 헌터', desc: '잔디밭과 스탠딩의 주인' },
     test: t => t.festival >= 5 || (t.festival >= 3 && t.festival / Math.max(1, t.count) >= 0.5) },
