@@ -462,9 +462,7 @@ export interface RevealCard {
   rarity: Rarity;
 }
 
-const RARITY_RANK: Record<Rarity, number> = { normal: 0, rare: 1, platinum: 2 };
-
-// 일반 → 레어 → 플래티넘 순 (좋은 카드 마지막). 너무 많으면 레어 이상은 다 넣고 일반을 줄인다.
+// 시간 순서(1월 → 12월). 너무 많으면 레어 이상은 다 넣고 일반 카드를 한 해 전체에서 고르게 줄인다.
 export async function renderRevealCards(
   result: RecapResult,
   opts: { year: number; max?: number },
@@ -483,7 +481,7 @@ export async function renderRevealCards(
     const keepNormal = Array.from({ length: Math.min(room, normal.length) }, (_, k) => normal[Math.floor(k * step)]);
     picked = [...keepNormal, ...keepSpecial];
   }
-  picked = [...picked].sort((a, b) => RARITY_RANK[a.rarity] - RARITY_RANK[b.rarity] || a.no - b.no);
+  picked = [...picked].sort((a, b) => a.no - b.no); // 시간 순서 (1월 → 12월)
 
   const posters = await Promise.all(picked.map(c => loadPoster(c.s.posterUrl)));
   const cw = 300, ch = cw / CARD_RATIO, m = 20;
