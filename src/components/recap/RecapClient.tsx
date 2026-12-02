@@ -25,7 +25,10 @@ function loadState(year: number): RecapState {
     const raw = window.localStorage.getItem(storageKey(year));
     if (!raw) return EMPTY_RECAP_STATE;
     const parsed = JSON.parse(raw) as Partial<RecapState>;
-    return { attended: parsed.attended && typeof parsed.attended === 'object' ? parsed.attended : {} };
+    return {
+      attended: parsed.attended && typeof parsed.attended === 'object' ? parsed.attended : {},
+      trackMoney: parsed.trackMoney === true,
+    };
   } catch {
     return EMPTY_RECAP_STATE;
   }
@@ -82,6 +85,37 @@ export default function RecapClient({ year, schedules }: { year: number; schedul
         </p>
       </div>
 
+      {/* 공연비 기록 여부 */}
+      <label
+        className="flex items-center justify-between gap-3 rounded-xl px-4 py-3 border cursor-pointer transition-colors"
+        style={{
+          background: state.trackMoney ? 'rgba(230,45,45,0.07)' : 'rgba(255,255,255,0.03)',
+          borderColor: state.trackMoney ? 'rgba(230,45,45,0.3)' : 'rgba(255,255,255,0.07)',
+        }}
+      >
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold text-white/90">공연비도 기록하기</span>
+          <span className="block text-[11px] text-white/40 mt-0.5">
+            켜면 공연마다 금액을 입력하고, 결산 이미지에 쓴 돈이 표시돼요.
+          </span>
+        </span>
+        <span
+          className="relative w-11 h-6 rounded-full flex-shrink-0 transition-colors"
+          style={{ background: state.trackMoney ? '#E62D2D' : 'rgba(255,255,255,0.15)' }}
+        >
+          <span
+            className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all"
+            style={{ left: state.trackMoney ? 22 : 2 }}
+          />
+        </span>
+        <input
+          type="checkbox"
+          className="sr-only"
+          checked={state.trackMoney}
+          onChange={e => setState(prev => ({ ...prev, trackMoney: e.target.checked }))}
+        />
+      </label>
+
       {/* 단계 탭 */}
       <div className="grid grid-cols-2 gap-1 p-1 rounded-xl border border-white/[0.06]" style={{ background: 'rgba(255,255,255,0.03)' }}>
         {STEPS.map((s, i) => {
@@ -105,7 +139,7 @@ export default function RecapClient({ year, schedules }: { year: number; schedul
       </div>
 
       {step === 'check' && <CheckStep schedules={schedules} state={state} setState={setState} />}
-      {step === 'result' && <ResultStep year={year} result={result} />}
+      {step === 'result' && <ResultStep year={year} result={result} showMoney={state.trackMoney} />}
 
       <button
         type="button"
@@ -120,8 +154,12 @@ export default function RecapClient({ year, schedules }: { year: number; schedul
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
           <div className="flex-1 min-w-0 text-xs text-white/60 leading-snug">
             <span className="text-white font-semibold">{result.attendedCount}개</span> 공연
-            <span className="text-white/25 mx-1.5">·</span>
-            <span className="text-white font-semibold">{formatWon(result.totalSpent)}</span>
+            {state.trackMoney && (
+              <>
+                <span className="text-white/25 mx-1.5">·</span>
+                <span className="text-white font-semibold">{formatWon(result.totalSpent)}</span>
+              </>
+            )}
           </div>
           {step === 'check' ? (
             <button
@@ -244,7 +282,7 @@ function CheckStep({
                     </span>
                   </button>
 
-                  {checked && (
+                  {checked && state.trackMoney && (
                     <div className="px-3 pb-3 -mt-1 pl-11 flex items-center gap-2">
                       <input
                         value={price ?? ''}
@@ -268,8 +306,7 @@ function CheckStep({
 }
 
 // ── 2단계: 결산 이미지 (통계 + 포토카드 바인더) ─────────────────────
-function ResultStep({ year, result }: { year: number; result: RecapResult }) {
-  const [showMoney, setShowMoney] = useState(false);
+function ResultStep({ year, result, showMoney }: { year: number; result: RecapResult; showMoney: boolean }) {
   const [statsImage, setStatsImage] = useState<string | null>(null);
   const [binderImages, setBinderImages] = useState<string[]>([]);
   const [generating, setGenerating] = useState(false);
@@ -319,13 +356,9 @@ function ResultStep({ year, result }: { year: number; result: RecapResult }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-xs text-white/40">트위터에 사진 {Math.min(images.length, 4)}장으로 올리기 좋아요{images.length > 4 ? ' (4장씩 나눠 올려주세요)' : ''}.</p>
-        <label className="flex items-center gap-1.5 text-xs text-white/60 cursor-pointer flex-shrink-0">
-          <input type="checkbox" checked={showMoney} onChange={e => setShowMoney(e.target.checked)} className="accent-[#E62D2D]" />
-          공연비 표시
-        </label>
-      </div>
+      <p className="text-xs text-white/40">
+        트위터에 사진 {Math.min(images.length, 4)}장으로 올리기 좋아요{images.length > 4 ? ' (4장씩 나눠 올려주세요)' : ''}.
+      </p>
       {error && <p className="text-xs text-red-400">{error}</p>}
 
       {images.length === 0 && generating && (

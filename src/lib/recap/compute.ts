@@ -25,9 +25,10 @@ export interface RecapSchedule {
 // 브라우저(localStorage)에 저장되는 개인 기록
 export interface RecapState {
   attended: Record<string, number | null>; // scheduleId → 티켓 금액(원, 미입력 null)
+  trackMoney: boolean;                      // 공연비 기록·표시 여부
 }
 
-export const EMPTY_RECAP_STATE: RecapState = { attended: {} };
+export const EMPTY_RECAP_STATE: RecapState = { attended: {}, trackMoney: false };
 
 // 포토카드 등급: 해외 공연 > 굵직한 행사 > 일반
 export type Rarity = 'platinum' | 'rare' | 'normal';

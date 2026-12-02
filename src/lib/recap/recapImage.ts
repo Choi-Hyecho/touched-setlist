@@ -63,13 +63,20 @@ const imageCache = new Map<string, Promise<HTMLImageElement | null>>();
 function loadPoster(url: string | null): Promise<HTMLImageElement | null> {
   if (!url) return Promise.resolve(null);
   if (!imageCache.has(url)) {
-    imageCache.set(url, new Promise(resolve => {
+    const tryLoad = (src: string) => new Promise<HTMLImageElement | null>(resolve => {
       const el = new window.Image();
       el.crossOrigin = 'anonymous';
       el.onload = () => resolve(el);
       el.onerror = () => resolve(null);
-      el.src = url.startsWith('data:') ? url : `/api/poster-proxy?url=${encodeURIComponent(url)}`;
-    }));
+      el.src = src;
+    });
+    imageCache.set(url, (async () => {
+      if (url.startsWith('data:')) return tryLoad(url);
+      // 1) 서버 프록시 → 2) 실패하면 원본 주소 직접(CORS 허용된 곳이면 성공)
+      const abs = url.startsWith('/') ? new URL(url, window.location.origin).toString() : url;
+      if (abs.startsWith(window.location.origin)) return tryLoad(abs);
+      return (await tryLoad(`/api/poster-proxy?url=${encodeURIComponent(abs)}`)) ?? tryLoad(abs);
+    })());
   }
   return imageCache.get(url)!;
 }
