@@ -9,28 +9,17 @@ export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: `${YEAR} TOUCHED RECAP — Setlist.Touched`,
-  description: `올해 터치드와 함께한 스케쥴을 체크하고, 나만의 포토카드 바인더와 연말결산 이미지를 만들어보세요.`,
+  description: `올해 터치드와 함께한 스케줄을 체크하고, 나만의 포토카드 바인더와 연말 결산 이미지를 만들어보세요.`,
   openGraph: {
     title: `${YEAR} TOUCHED RECAP`,
-    description: '올해 함께한 터치드 스케쥴 체크하고 나만의 연말결산 만들기',
+    description: '올해 함께한 터치드 스케줄 체크하고 나만의 연말 결산 만들기',
   },
   twitter: {
     card: 'summary_large_image',
     title: `${YEAR} TOUCHED RECAP`,
-    description: '올해 함께한 터치드 스케쥴 체크하고 나만의 연말결산 만들기',
+    description: '올해 함께한 터치드 스케줄 체크하고 나만의 연말 결산 만들기',
   },
 };
-
-// 카드 이름 바용 짧은 이름: aliases 첫 항목 → 제목의 [ ] 안 내용 → 없으면 null(원래 제목 사용)
-function shortTitleOf(s: { title: string; aliases?: unknown }): string | null {
-  const list = Array.isArray(s.aliases)
-    ? (s.aliases as unknown[]).map(String)
-    : typeof s.aliases === 'string' ? s.aliases.split(',') : [];
-  const alias = list.map(a => a.trim()).find(Boolean);
-  if (alias) return alias;
-  const m = s.title.match(/\[([^\]]+)\]/);
-  return m ? m[1].trim() : null;
-}
 
 // 국내 공연장 영문 표기를 한글로 통일 (해외 공연은 그대로)
 const VENUE_KO: [RegExp, string][] = [
@@ -58,7 +47,7 @@ export default async function RecapPage() {
     supabaseServer
       .from('schedules')
       .select(`
-        id, title, titleeng, aliases, performancedate, venue, city, posterurl,
+        id, title, titleeng, performancedate, venue, city, posterurl,
         is_public, is_overseas, is_major, ticket_price,
         schedule_types(type_name, icon),
         setlists(song_id, order, songs(id, title))
@@ -88,7 +77,6 @@ export default async function RecapPage() {
   const schedules: RecapSchedule[] = ((schedulesRaw ?? []) as any[]).map(s => ({
     id: s.id,
     title: s.title,
-    shortTitle: shortTitleOf(s),
     date: String(s.performancedate).slice(0, 10),
     venue: s.is_overseas ? s.venue : normalizeVenue(s.venue),
     city: s.city ?? null,

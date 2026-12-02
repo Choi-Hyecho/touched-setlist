@@ -1,18 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Loader, Download, RotateCcw, Lock, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, Loader, Download, RotateCcw, Lock, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import PackOpening from '@/components/recap/PackOpening';
 import {
-  computeRecap, rarityOf, typeColor, formatMdWeekday, formatWon,
+  computeRecap, typeColor, formatMdWeekday, formatWon,
   EMPTY_RECAP_STATE,
   type RecapSchedule, type RecapState, type RecapResult,
 } from '@/lib/recap/compute';
-import { renderBinderPages, renderStatsImage } from '@/lib/recap/recapImage';
+import { renderBinderPages, renderStatsImage, renderRevealCards, type RevealCard } from '@/lib/recap/recapImage';
 
 type Step = 'check' | 'result';
 
 const STEPS: { key: Step; label: string }[] = [
-  { key: 'check', label: '함께한 스케쥴 체크' },
+  { key: 'check', label: '함께한 스케줄 체크' },
   { key: 'result', label: '결산 이미지' },
 ];
 
@@ -42,7 +43,6 @@ function saveState(year: number, state: RecapState) {
   }
 }
 
-const sectionTitle = 'font-bold text-white text-sm uppercase tracking-widest';
 
 export default function RecapClient({ year, schedules }: { year: number; schedules: RecapSchedule[] }) {
   const [state, setState] = useState<RecapState>(EMPTY_RECAP_STATE);
@@ -78,7 +78,7 @@ export default function RecapClient({ year, schedules }: { year: number; schedul
           {year} RECAP<span className="text-touched-primary">.</span>
         </h1>
         <p className="text-sm text-white/55 leading-relaxed">
-          올해 터치드와 함께한 스케쥴을 체크하면, 포스터로 만든 나만의 포토카드 바인더와 연말결산 이미지를 만들어 드려요.
+          올해 터치드와 함께한 스케줄을 체크하면, 포스터로 만든 나만의 포토카드 바인더와 연말 결산 이미지를 만들어 드려요.
         </p>
         <p className="text-[11px] text-white/35 flex items-center gap-1">
           <Lock className="w-3 h-3" /> 입력한 내용은 이 기기 브라우저에만 저장되고 서버로 전송되지 않아요.
@@ -219,7 +219,7 @@ function CheckStep({
   return (
     <div className="space-y-6">
       <p className="text-[11px] text-white/45 rounded-lg px-3 py-2 border border-white/[0.06]" style={{ background: 'rgba(59,130,246,0.06)' }}>
-        📺 방송 녹화 · 📻 라디오 일정은 <span className="text-white/75 font-semibold">공개방청이 가능했던 일정만</span> 있어요.
+        📺 방송 녹화 · 📻 라디오 일정은 <span className="text-white/75 font-semibold">공개 방청이 가능했던 일정만</span> 있어요.
       </p>
       {byMonth.map(([month, list]) => (
         <section key={month} className="space-y-2">
@@ -230,7 +230,6 @@ function CheckStep({
             {list.map(s => {
               const checked = s.id in state.attended;
               const price = state.attended[s.id];
-              const rarity = rarityOf(s);
               const color = typeColor(s.typeName);
               return (
                 <li
@@ -264,20 +263,6 @@ function CheckStep({
                         </span>
                         {s.typeName && (
                           <span style={{ color }}>{s.typeIcon ? `${s.typeIcon} ` : ''}{s.typeName}</span>
-                        )}
-                        {rarity !== 'normal' && (
-                          <span
-                            className="px-1.5 rounded text-[9px] font-extrabold tracking-wider"
-                            style={{
-                              fontFamily: 'Montserrat, sans-serif',
-                              background: rarity === 'platinum'
-                                ? 'linear-gradient(120deg,#f4f6f8,#9aa3ad,#eef3ff,#c7b8e6)'
-                                : 'linear-gradient(120deg,#f7e3a1,#c9962e,#fbe9a8)',
-                              color: rarity === 'platinum' ? '#2b2f36' : '#3a2600',
-                            }}
-                          >
-                            {rarity === 'platinum' ? 'PLATINUM' : 'RARE'}
-                          </span>
                         )}
                       </span>
                       <span className="block text-sm font-semibold text-white/90 truncate mt-0.5">{s.title}</span>
@@ -317,18 +302,29 @@ function ResultStep({ year, result, showMoney }: { year: number; result: RecapRe
   const [binderImages, setBinderImages] = useState<string[]>([]);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [revealCards, setRevealCards] = useState<RevealCard[]>([]);
+  // 카드팩 개봉 연출 ('동작 줄이기' 설정이면 생략)
+  const [showPack, setShowPack] = useState(() => {
+    try { return !window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return true; }
+  });
 
   useEffect(() => {
     let cancelled = false;
     setGenerating(true);
     setError(null);
-    Promise.all([renderStatsImage(result, { year, showMoney }), renderBinderPages(result, { year })])
-      .then(([stats, binder]) => {
+    Promise.all([
+      renderStatsImage(result, { year, showMoney }),
+      renderBinderPages(result, { year }),
+      renderRevealCards(result, { year }).catch(() => [] as RevealCard[]),
+    ])
+      .then(([stats, binder, reveal]) => {
         if (cancelled) return;
         setStatsImage(stats);
         setBinderImages(binder);
+        setRevealCards(reveal);
+        if (reveal.length === 0) setShowPack(false);
       })
-      .catch(() => { if (!cancelled) setError('이미지 생성 중 오류가 발생했어요.'); })
+      .catch(() => { if (!cancelled) { setError('이미지 생성 중 오류가 발생했어요.'); setShowPack(false); } })
       .finally(() => { if (!cancelled) setGenerating(false); });
     return () => { cancelled = true; };
   }, [result, year, showMoney]);
@@ -371,11 +367,20 @@ function ResultStep({ year, result, showMoney }: { year: number; result: RecapRe
   };
 
   if (result.attendedCount === 0) {
-    return <p className="text-sm text-white/40 text-center py-16">1단계에서 함께한 스케쥴을 먼저 체크해 주세요.</p>;
+    return <p className="text-sm text-white/40 text-center py-16">1단계에서 함께한 스케줄을 먼저 체크해 주세요.</p>;
   }
 
   return (
     <div className="space-y-4">
+      {showPack && result.attendedCount > 0 && (
+        <PackOpening
+          ready={!generating && revealCards.length > 0}
+          cards={revealCards}
+          total={result.attendedCount}
+          year={year}
+          onDone={() => setShowPack(false)}
+        />
+      )}
       {error && <p className="text-xs text-red-400">{error}</p>}
 
       {images.length === 0 && generating && (
@@ -400,10 +405,14 @@ function ResultStep({ year, result, showMoney }: { year: number; result: RecapRe
       {images.length > 0 && (
         <div className="card space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className={sectionTitle} style={{ fontFamily: 'Montserrat, sans-serif' }}>
-              {images[Math.min(current, images.length - 1)]?.label}
-              <span className="ml-2 text-white/30 font-normal">{Math.min(current, images.length - 1) + 1}/{images.length}</span>
-            </h2>
+            <button
+              type="button"
+              onClick={() => setShowPack(true)}
+              disabled={generating || revealCards.length === 0}
+              className="flex items-center gap-1 text-xs text-white/60 hover:text-white transition disabled:opacity-30"
+            >
+              <Sparkles className="w-3.5 h-3.5" /> 카드팩 다시 개봉
+            </button>
             <button
               type="button"
               onClick={() => { const img = images[Math.min(current, images.length - 1)]; if (img) download(img.url, img.name); }}
@@ -423,7 +432,7 @@ function ResultStep({ year, result, showMoney }: { year: number; result: RecapRe
                 <div key={img.name} className="relative snap-center flex-shrink-0 w-full">
                   <img
                     src={img.url}
-                    alt={`${year} 터치드 연말결산 ${img.label}`}
+                    alt={`${year} 터치드 연말 결산 ${img.label}`}
                     className="w-full h-auto rounded-xl border border-white/[0.08]"
                     style={{ WebkitTouchCallout: 'default', opacity: generating ? 0.5 : 1 }}
                   />

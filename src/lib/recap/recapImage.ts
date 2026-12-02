@@ -161,6 +161,58 @@ function drawHoloFoil(ctx: CanvasRenderingContext2D, x: number, y: number, w: nu
   ctx.restore();
 }
 
+// 글자 단위로 최대 2줄 (넘치면 말줄임)
+function wrap2(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
+  if (ctx.measureText(text).width <= maxW) return [text];
+  const chars = Array.from(text);
+  let l1 = '';
+  let i = 0;
+  for (; i < chars.length; i++) {
+    if (ctx.measureText(l1 + chars[i]).width > maxW) break;
+    l1 += chars[i];
+  }
+  const sp = l1.lastIndexOf(' '); // 가능하면 공백에서 끊기
+  if (sp > l1.length * 0.5) { i = Array.from(l1.slice(0, sp)).length + 1; l1 = l1.slice(0, sp); }
+  return [l1, ellipsize(ctx, chars.slice(i).join('').trim(), maxW)];
+}
+
+// 포스터 대표색 (작게 줄여 평균) → 카드 바탕색으로 사용
+const toneCache = new WeakMap<HTMLImageElement, [number, number, number] | null>();
+function posterTone(img: HTMLImageElement | null): [number, number, number] | null {
+  if (!img) return null;
+  if (toneCache.has(img)) return toneCache.get(img)!;
+  let tone: [number, number, number] | null = null;
+  try {
+    const c = document.createElement('canvas');
+    c.width = 8; c.height = 8;
+    const cx = c.getContext('2d');
+    if (cx) {
+      cx.drawImage(img, 0, 0, 8, 8);
+      const d = cx.getImageData(0, 0, 8, 8).data;
+      let r = 0, g = 0, b = 0, wsum = 0;
+      for (let p = 0; p < d.length; p += 4) {
+        // 채도 높은 픽셀에 가중치 (회색·흰색에 묻히지 않게)
+        const mx = Math.max(d[p], d[p + 1], d[p + 2]), mn = Math.min(d[p], d[p + 1], d[p + 2]);
+        const wgt = 0.25 + (mx - mn) / 255;
+        r += d[p] * wgt; g += d[p + 1] * wgt; b += d[p + 2] * wgt; wsum += wgt;
+      }
+      tone = [r / wsum, g / wsum, b / wsum];
+    }
+  } catch { tone = null; } // CORS 등으로 픽셀을 못 읽으면 기본색
+  toneCache.set(img, tone);
+  return tone;
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+// 색을 검정 쪽으로 섞기 (k=0 원색, 1 검정)
+function darken([r, g, b]: [number, number, number], k: number) {
+  return `rgb(${Math.round(r * (1 - k))},${Math.round(g * (1 - k))},${Math.round(b * (1 - k))})`;
+}
+
 const STARS: Record<Rarity, number> = { normal: 1, rare: 2, platinum: 3 };
 
 // 트레이딩 카드: 테두리 → 포스터 창 → 아래 이름판(제목 · 날짜/장소 · 카드 번호 · 등급 별)
@@ -192,15 +244,17 @@ export function drawPhotoCard(
   ctx.save();
   roundRectPath(ctx, bx, by, bw, bh, br);
   ctx.clip();
+  // 카드마다 바탕색: 포스터 대표색(없으면 공연 종류 색)을 어둡게
+  const tone = posterTone(poster) ?? hexToRgb(color);
   const body = ctx.createLinearGradient(bx, by, bx, by + bh);
-  body.addColorStop(0, '#1d1d1f');
-  body.addColorStop(1, '#0f0f10');
+  body.addColorStop(0, darken(tone, 0.55));
+  body.addColorStop(1, darken(tone, 0.82));
   ctx.fillStyle = body;
   ctx.fillRect(bx, by, bw, bh);
 
   // 포스터 창
   const m = bw * 0.05;
-  const wx = bx + m, wy = by + m, ww = bw - m * 2, wh = bh * 0.7;
+  const wx = bx + m, wy = by + m, ww = bw - m * 2, wh = bh * 0.64;
   const wr = Math.max(2, bw * 0.03);
   ctx.save();
   roundRectPath(ctx, wx, wy, ww, wh, wr);
@@ -238,7 +292,7 @@ export function drawPhotoCard(
   // 이름판
   const pad = m;
   const plateTop = wy + wh + m * 0.9;
-  const titleFs = Math.max(12, Math.round(bw * 0.085));
+  const titleFs = Math.max(12, Math.round(bw * 0.078));
   const metaFs = Math.max(9, Math.round(bw * 0.052));
   const smallFs = Math.max(8, Math.round(bw * 0.046));
   const textW = bw - pad * 2;
@@ -247,12 +301,14 @@ export function drawPhotoCard(
   ctx.textAlign = 'left';
   ctx.font = `700 ${titleFs}px ${KR}`;
   ctx.fillStyle = '#ffffff';
-  // 이름 바는 한 줄 고정 (짧은 이름이 있으면 그걸 사용)
-  ctx.fillText(ellipsize(ctx, s.shortTitle || s.title, textW), bx + pad, plateTop);
+  // 원래 제목 그대로, 최대 2줄
+  const lines = wrap2(ctx, s.title, textW);
+  const lineH = titleFs * 1.18;
+  lines.forEach((line, i) => ctx.fillText(line, bx + pad, plateTop + i * lineH));
 
   ctx.font = `500 ${metaFs}px ${KR}`;
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  const metaY = plateTop + titleFs * 1.38;
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  const metaY = plateTop + lines.length * lineH + titleFs * 0.2;
   ctx.fillText(ellipsize(ctx, `${formatDot(s.date)} · ${s.venue}`, textW), bx + pad, metaY);
 
   // 맨 아래 줄: 카드 번호 / 등급 별
@@ -296,6 +352,49 @@ export function drawPhotoCard(
     drawShine(ctx, x, y, w, h, rarity === 'platinum' ? 0.16 : 0.1);
     ctx.restore();
   }
+}
+
+// ── 카드팩 개봉 연출용 낱장 카드 ─────────────────────────────
+export interface RevealCard {
+  id: string;
+  url: string;
+  rarity: Rarity;
+}
+
+const RARITY_RANK: Record<Rarity, number> = { normal: 0, rare: 1, platinum: 2 };
+
+// 일반 → 레어 → 플래티넘 순 (좋은 카드 마지막). 너무 많으면 레어 이상은 다 넣고 일반을 줄인다.
+export async function renderRevealCards(
+  result: RecapResult,
+  opts: { year: number; max?: number },
+): Promise<RevealCard[]> {
+  await ensureFonts();
+  const max = opts.max ?? 20;
+  const all = result.attended.map((s, i) => ({ s, no: i + 1, rarity: rarityOf(s) }));
+  const special = all.filter(c => c.rarity !== 'normal');
+  const normal = all.filter(c => c.rarity === 'normal');
+  let picked = all;
+  if (all.length > max) {
+    const keepSpecial = special.slice(-max);
+    const room = Math.max(0, max - keepSpecial.length);
+    // 일반 카드는 한 해 전체에서 고르게 뽑기
+    const step = normal.length / Math.max(1, room);
+    const keepNormal = Array.from({ length: Math.min(room, normal.length) }, (_, k) => normal[Math.floor(k * step)]);
+    picked = [...keepNormal, ...keepSpecial];
+  }
+  picked = [...picked].sort((a, b) => RARITY_RANK[a.rarity] - RARITY_RANK[b.rarity] || a.no - b.no);
+
+  const posters = await Promise.all(picked.map(c => loadPoster(c.s.posterUrl)));
+  const cw = 300, ch = cw / CARD_RATIO, m = 20;
+  return picked.map((c, i) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = cw + m * 2;
+    canvas.height = ch + m * 2;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('캔버스 초기화 실패');
+    drawPhotoCard(ctx, c.s, posters[i], m, m, cw, { no: c.no, total: all.length, year: opts.year });
+    return { id: c.s.id, url: canvas.toDataURL('image/png'), rarity: c.rarity };
+  });
 }
 
 // ── 바인더 페이지 ────────────────────────────────────────────
@@ -536,7 +635,7 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
   // 숫자 요약
   y += 32;
   const stats: { label: string; value: string; unit: string }[] = [
-    { label: '함께한 스케쥴', value: String(result.attendedCount), unit: '개' },
+    { label: '함께한 스케줄', value: String(result.attendedCount), unit: '개' },
     { label: '출석률', value: String(result.attendRate), unit: '%' },
   ];
   if (opts.showMoney) stats.push({ label: '공연비', value: result.totalSpent.toLocaleString('ko-KR'), unit: '원' });

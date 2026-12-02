@@ -1,12 +1,12 @@
 import { ImageResponse } from 'next/og';
 
 // /recap/2026 링크 공유 이미지 (1200×630)
-export const alt = 'RECAP. TOUCHED 2026 — 나만의 터치드 포토카드 연말결산';
+export const alt = 'RECAP. TOUCHED 2026 — 나만의 터치드 포토카드 연말 결산';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
 const RED = '#E62D2D';
-const SUB = '함께한 스케쥴로 만드는 나만의 포토카드 바인더';
+const SUB = '함께한 스케줄로 만드는 나만의 포토카드 바인더';
 
 async function loadGoogleFont(family: string, text: string): Promise<ArrayBuffer | null> {
   try {
