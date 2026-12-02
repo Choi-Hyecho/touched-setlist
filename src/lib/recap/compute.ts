@@ -172,10 +172,12 @@ interface TitleStats {
 }
 
 const TITLE_RULES: { title: RecapTitle; test: (t: TitleStats) => boolean; badge?: boolean }[] = [
-  { title: { emoji: '👑', name: '터치드 그 자체', desc: '올해 일정 대부분을 함께했어요' },
-    test: t => t.count >= 10 && t.attendRate >= 80 },
-  { title: { emoji: '✈️', name: '국경 없는 터치러', desc: '바다 건너까지 따라갔어요' },
-    test: t => t.overseas >= 1 },
+  { title: { emoji: '👑', name: '터치드 그 자체', desc: '올해 모든 일정을 함께했어요' },
+    test: t => t.count >= 1 && t.attendRate >= 100 },
+  { title: { emoji: '🏅', name: '프로 출석러', desc: '거의 모든 무대에 출석했어요' },
+    test: t => t.attendRate >= 90 && t.attendRate < 100 },
+  { title: { emoji: '✈️', name: '국경 없는 터치드 사랑', desc: '바다 건너까지 따라갔어요' },
+    test: t => t.overseas >= 2 },
   { title: { emoji: '🎫', name: '단콘 개근러', desc: '단독 콘서트는 하나도 안 놓쳤어요' },
     test: t => t.concertTotal >= 2 && t.concertAttended >= t.concertTotal },
   { title: { emoji: '🎪', name: '페스티벌 헌터', desc: '잔디밭과 스탠딩의 주인' },
@@ -190,7 +192,7 @@ const TITLE_RULES: { title: RecapTitle; test: (t: TitleStats) => boolean; badge?
     test: t => t.count >= 15 },
   { title: { emoji: '🌱', name: '새싹 터치러', desc: '내년이 더 기대되는 한 해' },
     test: t => t.count >= 1 && t.count <= 3, badge: false },
-  { title: { emoji: '🎵', name: '꾸준한 터치러', desc: '함께한 순간들이 쌓인 한 해' },
+  { title: { emoji: '💌', name: '우리 자주 봐요', desc: '내년엔 더 자주 만나요' },
     test: () => true, badge: false },
 ];
 
