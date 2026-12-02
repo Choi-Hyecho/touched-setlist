@@ -184,7 +184,7 @@ const TITLE_RULES: { title: RecapTitle; test: (t: TitleStats) => boolean; badge?
     test: t => t.festival >= 5 || (t.festival >= 3 && t.festival / Math.max(1, t.count) >= 0.5) },
   { title: { emoji: '💎', name: '레어 컬렉터', desc: '굵직한 무대는 다 챙겼어요' },
     test: t => t.rare >= 3 },
-  { title: { emoji: '📺', name: '방청 마스터', desc: '방송 무대도 빠짐없이 함께했어요' },
+  { title: { emoji: '📺', name: '방청 마스터', desc: '카메라 너머 무대까지 함께했어요' },
     test: t => t.broadcast >= 3 },
   { title: { emoji: '🗺️', name: '동에 번쩍 서에 번쩍', desc: '여러 도시를 누볐어요' },
     test: t => t.cities >= 5 },
