@@ -91,14 +91,28 @@ function newCanvas() {
 }
 
 function drawFooter(ctx: CanvasRenderingContext2D, year: number, y = H - 34) {
-  ctx.textAlign = 'center';
+  // 한 줄: SETLIST.TOUCHED · 사이트주소/recap/연도
+  const brand = 'SETLIST.TOUCHED';
+  const sep = '  ·  ';
+  const url = `${SITE_LABEL}/recap/${year}`;
   ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
   ctx.font = `700 18px ${MONT}`;
-  ctx.fillStyle = 'rgba(255,255,255,0.22)';
-  ctx.fillText('SETLIST.TOUCHED', W / 2, y - 24);
+  const bw = ctx.measureText(brand).width;
+  const sw = ctx.measureText(sep).width;
+  ctx.font = `400 17px ${MONO}`;
+  const uw = ctx.measureText(url).width;
+  let fx = (W - (bw + sw + uw)) / 2;
+  ctx.font = `700 18px ${MONT}`;
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.fillText(brand, fx, y);
+  fx += bw;
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.fillText(sep, fx, y);
+  fx += sw;
   ctx.font = `400 17px ${MONO}`;
   ctx.fillStyle = 'rgba(255,255,255,0.32)';
-  ctx.fillText(`${SITE_LABEL}/recap/${year}`, W / 2, y);
+  ctx.fillText(url, fx, y);
 }
 
 // ── 포토카드 ────────────────────────────────────────────────
@@ -317,8 +331,8 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
       ctx.stroke();
     });
 
-    const left = spineW + 22;
-    const right = W - 26;
+    const left = spineW + 16;
+    const right = W - 18;
 
     // 상단 빨간 띠 (통계 이미지와 동일)
     ctx.fillStyle = RED;
@@ -349,9 +363,9 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
     ctx.beginPath(); ctx.moveTo(left, 122); ctx.lineTo(left + 52, 122); ctx.stroke();
 
     // 포켓 그리드
-    const gridTop = 144, gridBottom = H - 96;
-    const gap = 16;
-    const pocketPad = 10;
+    const gridTop = 140, gridBottom = H - 64;
+    const gap = 10;
+    const pocketPad = 6;
     let cellH = (gridBottom - gridTop - gap * (rows - 1)) / rows;
     let cardH = cellH - pocketPad * 2;
     let cardW = cardH * CARD_RATIO;
