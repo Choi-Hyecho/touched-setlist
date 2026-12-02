@@ -301,7 +301,7 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
     ctx.fillRect(0, 0, W, H);
 
     // 왼쪽 바인더 링 구멍
-    const spineW = 64;
+    const spineW = 44;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillRect(0, 0, spineW, H);
     ctx.strokeStyle = 'rgba(255,255,255,0.05)';
@@ -309,7 +309,7 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
     [0.2, 0.4, 0.6, 0.8].forEach(p => {
       const hy = H * p;
       ctx.beginPath();
-      ctx.arc(spineW / 2, hy, 11, 0, Math.PI * 2);
+      ctx.arc(spineW / 2, hy, 9, 0, Math.PI * 2);
       ctx.fillStyle = '#050505';
       ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,0.12)';
@@ -317,8 +317,8 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
       ctx.stroke();
     });
 
-    const left = spineW + 32;
-    const right = W - 36;
+    const left = spineW + 22;
+    const right = W - 26;
 
     // 상단 빨간 띠 (통계 이미지와 동일)
     ctx.fillStyle = RED;
