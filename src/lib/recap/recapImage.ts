@@ -126,12 +126,14 @@ function drawFooter(ctx: CanvasRenderingContext2D, year: number, y = H - 34) {
 function frameFill(ctx: CanvasRenderingContext2D, rarity: Rarity, x: number, y: number, w: number, h: number) {
   const g = ctx.createLinearGradient(x, y, x + w, y + h);
   if (rarity === 'platinum') {
-    // 은박 바탕 (위에 무지개 줄무늬·광택·반짝이를 따로 얹음)
-    g.addColorStop(0, '#eceef2');
-    g.addColorStop(0.45, '#a9adb6');
-    g.addColorStop(0.6, '#f4f5f7');
-    g.addColorStop(1, '#9097a2');
-    return g;
+    // 차갑고 흰 플래티넘 바탕 (위에 브러시드 결·옅은 무지개빛·광택을 따로 얹음)
+    const p = angledGradient(ctx, x, y, w, h, 135);
+    p.addColorStop(0, '#f7f8fa');
+    p.addColorStop(0.35, '#c3c7cf');
+    p.addColorStop(0.55, '#fbfbfc');
+    p.addColorStop(0.8, '#a7adb7');
+    p.addColorStop(1, '#e9ebef');
+    return p;
   }
   if (rarity === 'rare') {
     g.addColorStop(0, '#f7e3a3');
@@ -169,45 +171,17 @@ function angledGradient(ctx: CanvasRenderingContext2D, x: number, y: number, w: 
   return ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
 }
 
-// 얇은 무지개 줄무늬 (110°, 색당 1.5%) — overlay로 은박에 얹기
-function drawRainbowStripes(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
-  const colors = ['#ff8fc7', '#ffd977', '#8dffcf', '#84c2ff', '#c7a2ff'];
-  const band = 0.02;
-  const g = angledGradient(ctx, x, y, w, h, 110);
-  let p = 0, i = 0;
-  while (p < 1) {
-    const c = colors[i % colors.length];
-    const end = Math.min(1, p + band);
-    g.addColorStop(p, c);
-    g.addColorStop(end, c);
-    p = end + 0.0001;
-    i++;
-  }
+// 플래티넘 테두리 재질: 아주 옅은 무지개빛(주인공 X) + 세로 브러시드 결
+function drawPlatinumSheen(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   ctx.save();
-  // 얇게 색을 한 번 깔고(normal) overlay로 금속 질감과 섞기 — overlay만으로는 은박 위에서 너무 옅음
-  ctx.globalAlpha = 0.85;
-  ctx.fillStyle = g;
+  const iri = angledGradient(ctx, x, y, w, h, 120);
+  iri.addColorStop(0, 'rgba(255,190,230,0.25)');
+  iri.addColorStop(0.5, 'rgba(190,230,255,0.25)');
+  iri.addColorStop(1, 'rgba(210,255,230,0.25)');
+  ctx.fillStyle = iri;
   ctx.fillRect(x, y, w, h);
-  ctx.globalCompositeOperation = 'overlay';
-  ctx.globalAlpha = 1;
-  ctx.fillRect(x, y, w, h);
-  ctx.restore();
-}
-
-// 반짝이: 9px 간격 작은 흰 점 (overlay, 50%)
-function drawSparkles(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
-  ctx.save();
-  ctx.globalCompositeOperation = 'screen';
-  ctx.globalAlpha = 0.75;
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  const step = 7;
-  for (let yy = y + step / 2; yy < y + h; yy += step) {
-    for (let xx = x + step / 2; xx < x + w; xx += step) {
-      ctx.beginPath();
-      ctx.arc(xx, yy, 1, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  for (let xx = x; xx < x + w; xx += 3) ctx.fillRect(xx, y, 1, h);
   ctx.restore();
 }
 
@@ -248,46 +222,76 @@ function wrap2(ctx: CanvasRenderingContext2D, text: string, maxW: number): strin
   return [l1, ellipsize(ctx, chars.slice(i).join('').trim(), maxW)];
 }
 
-// 포스터 대표색 (작게 줄여 평균) → 카드 바탕색으로 사용
-const toneCache = new WeakMap<HTMLImageElement, [number, number, number] | null>();
-function posterTone(img: HTMLImageElement | null): [number, number, number] | null {
+// 포스터에서 가장 많이 쓰인 "선명한 색조" 하나 → 흑연색 패널에 살짝 물들이는 용도
+// 평균을 내면 여러 색이 섞여 탁해지므로, 채도 높은 픽셀의 색조 분포에서 제일 큰 덩어리를 고른다.
+// 회색·흑백 포스터처럼 선명한 색이 거의 없으면 null(기본 흑연색).
+interface Tint { h: number; s: number } // h 0~360, s 0~1
+const tintCache = new WeakMap<HTMLImageElement, Tint | null>();
+function posterTint(img: HTMLImageElement | null): Tint | null {
   if (!img) return null;
-  if (toneCache.has(img)) return toneCache.get(img)!;
-  let tone: [number, number, number] | null = null;
+  if (tintCache.has(img)) return tintCache.get(img)!;
+  let tint: Tint | null = null;
   try {
+    const N = 24;
     const c = document.createElement('canvas');
-    c.width = 8; c.height = 8;
+    c.width = N; c.height = N;
     const cx = c.getContext('2d');
     if (cx) {
-      cx.drawImage(img, 0, 0, 8, 8);
-      const d = cx.getImageData(0, 0, 8, 8).data;
-      let r = 0, g = 0, b = 0, wsum = 0;
+      cx.drawImage(img, 0, 0, N, N);
+      const d = cx.getImageData(0, 0, N, N).data;
+      const BINS = 18;
+      const wsum = new Array(BINS).fill(0), xs = new Array(BINS).fill(0), ys = new Array(BINS).fill(0), ss = new Array(BINS).fill(0);
+      let total = 0;
       for (let p = 0; p < d.length; p += 4) {
-        // 채도 높은 픽셀에 가중치 (회색·흰색에 묻히지 않게)
-        const mx = Math.max(d[p], d[p + 1], d[p + 2]), mn = Math.min(d[p], d[p + 1], d[p + 2]);
-        const wgt = 0.25 + (mx - mn) / 255;
-        r += d[p] * wgt; g += d[p + 1] * wgt; b += d[p + 2] * wgt; wsum += wgt;
+        const r = d[p] / 255, g = d[p + 1] / 255, b = d[p + 2] / 255;
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b), ch = mx - mn;
+        total += 1;
+        const sat = mx ? ch / mx : 0;
+        if (sat < 0.25 || mx < 0.15) continue; // 회색·흰색·검정은 제외
+        let hue = mx === r ? ((g - b) / ch) % 6 : mx === g ? (b - r) / ch + 2 : (r - g) / ch + 4;
+        hue = (hue * 60 + 360) % 360;
+        const wgt = sat * mx;
+        const bin = Math.floor(hue / (360 / BINS)) % BINS;
+        wsum[bin] += wgt; ss[bin] += sat * wgt;
+        xs[bin] += Math.cos(hue * Math.PI / 180) * wgt; ys[bin] += Math.sin(hue * Math.PI / 180) * wgt;
       }
-      tone = [r / wsum, g / wsum, b / wsum];
+      // 이웃 칸까지 합쳐 가장 큰 색조 덩어리
+      let best = -1, bestW = 0;
+      for (let i = 0; i < BINS; i++) {
+        const v = wsum[i] + 0.5 * (wsum[(i + 1) % BINS] + wsum[(i + BINS - 1) % BINS]);
+        if (v > bestW) { bestW = v; best = i; }
+      }
+      if (best >= 0 && wsum[best] / total > 0.03) {
+        const hue = (Math.atan2(ys[best], xs[best]) * 180 / Math.PI + 360) % 360;
+        tint = { h: hue, s: ss[best] / wsum[best] };
+      }
     }
-  } catch { tone = null; } // CORS 등으로 픽셀을 못 읽으면 기본색
-  toneCache.set(img, tone);
-  return tone;
+  } catch { tint = null; } // CORS 등으로 픽셀을 못 읽으면 기본 흑연색
+  tintCache.set(img, tint);
+  return tint;
 }
 
-function hexToRgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.replace('#', ''), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+// 포스터 크게 흐린 배경 (작게 줄였다 키우는 방식 — 모든 브라우저에서 동작)
+function drawBlurredCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
+  const s = 10;
+  const c = document.createElement('canvas');
+  const sr = img.width / img.height, tr = w / h;
+  c.width = s; c.height = Math.max(1, Math.round(s / tr));
+  const cx = c.getContext('2d');
+  if (!cx) return;
+  let sx = 0, sy = 0, sw = img.width, sh = img.height;
+  if (sr > tr) { sw = img.height * tr; sx = (img.width - sw) / 2; }
+  else { sh = img.width / tr; sy = (img.height - sh) / 2; }
+  cx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(c, x, y, w, h);
+  ctx.fillStyle = 'rgba(10,12,16,0.35)';
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
 }
 
-// 색을 검정 쪽으로 섞기 (k=0 원색, 1 검정)
-function darken([r, g, b]: [number, number, number], k: number) {
-  return `rgb(${Math.round(r * (1 - k))},${Math.round(g * (1 - k))},${Math.round(b * (1 - k))})`;
-}
-
-function luminance([r, g, b]: [number, number, number]) {
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-}
 
 // 등급 표시: 일반 ● / 레어 ★ / 플래티넘 ★★
 const RARITY_MARK: Record<Rarity, string> = { normal: '●', rare: '★', platinum: '★★' };
@@ -303,7 +307,6 @@ export function drawPhotoCard(
 ) {
   const h = w / CARD_RATIO;
   const rarity = rarityOf(s);
-  const color = typeColor(s.typeName);
   const r = w * 0.06;
   const t = Math.max(5, w * (rarity === 'platinum' ? 0.06 : 0.045)); // 바깥 테두리 두께 (플래티넘은 두껍게)
 
@@ -327,30 +330,44 @@ export function drawPhotoCard(
     addRoundRect(ring, x, y, w, h, r);
     addRoundRect(ring, bx, by, bw, bh, br);
     ctx.clip(ring, 'evenodd');
-    if (rarity === 'platinum') {
-      drawRainbowStripes(ctx, x, y, w, h);
-      drawSparkles(ctx, x, y, w, h);
-    }
-    drawGlare(ctx, x, y, w, h, glareOf(info.no, s.id), rarity === 'platinum' ? 0.75 : 0.6);
+    if (rarity === 'platinum') drawPlatinumSheen(ctx, x, y, w, h);
+    drawGlare(ctx, x, y, w, h, glareOf(info.no, s.id), rarity === 'platinum' ? 0.85 : 0.6);
     ctx.restore();
   }
 
-  // 카드 몸체: 포스터 대표색(없으면 공연 종류 색)을 어둡게
+  // 카드 몸체: 차가운 흑연색 바탕 + 포스터 대표 색조를 위쪽에 살짝 물들임 (밝기·채도 고정 → 어떤 포스터든 같은 무게감)
   ctx.save();
   roundRectPath(ctx, bx, by, bw, bh, br);
   ctx.clip();
-  // 포스터 대표색을 밝게 쓰되, 흰 글씨가 읽히도록 밝기 상한(위 0.38 / 아래 0.26)을 둔다
-  const tone = posterTone(poster) ?? hexToRgb(color);
-  const lum = Math.max(0.01, luminance(tone));
-  const body = ctx.createLinearGradient(bx, by, bx, by + bh);
-  body.addColorStop(0, darken(tone, Math.max(0.12, 1 - 0.38 / lum)));
-  body.addColorStop(1, darken(tone, Math.max(0.3, 1 - 0.26 / lum)));
-  ctx.fillStyle = body;
+  ctx.fillStyle = '#16181d';
   ctx.fillRect(bx, by, bw, bh);
+  const tint = posterTint(poster);
+  if (tint) {
+    const hs = `${Math.round(tint.h)} ${Math.round(Math.min(tint.s, 0.55) * 100)}%`;
+    const tg = ctx.createLinearGradient(bx, by, bx, by + bh);
+    tg.addColorStop(0, `hsl(${hs} 30% / 0.55)`);
+    tg.addColorStop(0.7, `hsl(${hs} 24% / 0.18)`);
+    tg.addColorStop(1, `hsl(${hs} 20% / 0.12)`);
+    ctx.fillStyle = tg;
+    ctx.fillRect(bx, by, bw, bh);
+  }
 
-  // 포스터 창
+  // 아래 정보 영역 높이를 먼저 재서, 포스터 창이 남는 공간을 다 쓰게 (정보가 아래에 붙고 빈 공간 없음)
   const m = bw * 0.05;
-  const wx = bx + m, wy = by + m, ww = bw - m * 2, wh = bh * 0.64;
+  const pad = m;
+  const titleFs = Math.max(12, Math.round(bw * 0.078));
+  const metaFs = Math.max(9, Math.round(bw * 0.052));
+  const smallFs = Math.max(8, Math.round(bw * 0.046));
+  const textW = bw - pad * 2;
+  const lineH = titleFs * 1.18;
+  ctx.font = `700 ${titleFs}px ${KR}`;
+  const lines = wrap2(ctx, s.title, textW); // 원래 제목 그대로, 최대 2줄
+  const footY = by + bh - pad - smallFs;
+  const metaY = footY - smallFs * 1.25 - metaFs;
+  const plateTop = metaY - titleFs * 0.2 - lines.length * lineH;
+
+  // 포스터 창: 같은 포스터를 흐리게 꽉 깔고, 원본은 비율이 많이 다르면 잘리지 않게 contain
+  const wx = bx + m, wy = by + m, ww = bw - m * 2, wh = plateTop - m * 0.9 - wy;
   const wr = Math.max(2, bw * 0.03);
   ctx.save();
   roundRectPath(ctx, wx, wy, ww, wh, wr);
@@ -358,10 +375,17 @@ export function drawPhotoCard(
   if (poster) {
     const sr = poster.width / poster.height;
     const tr = ww / wh;
-    let sx = 0, sy = 0, sw = poster.width, sh = poster.height;
-    if (sr > tr) { sw = poster.height * tr; sx = (poster.width - sw) / 2; }
-    else { sh = poster.width / tr; sy = (poster.height - sh) * 0.25; }
-    ctx.drawImage(poster, sx, sy, sw, sh, wx, wy, ww, wh);
+    if (Math.abs(sr / tr - 1) < 0.12) {
+      let sx = 0, sy = 0, sw = poster.width, sh = poster.height;
+      if (sr > tr) { sw = poster.height * tr; sx = (poster.width - sw) / 2; }
+      else { sh = poster.width / tr; sy = (poster.height - sh) * 0.25; }
+      ctx.drawImage(poster, sx, sy, sw, sh, wx, wy, ww, wh);
+    } else {
+      drawBlurredCover(ctx, poster, wx, wy, ww, wh);
+      let dw = ww, dh = ww / sr;
+      if (dh > wh) { dh = wh; dw = wh * sr; }
+      ctx.drawImage(poster, wx + (ww - dw) / 2, wy + (wh - dh) / 2, dw, dh);
+    }
   } else {
     const g = ctx.createLinearGradient(wx, wy, wx + ww, wy + wh);
     g.addColorStop(0, '#2a2a2a');
@@ -375,7 +399,7 @@ export function drawPhotoCard(
     ctx.fillText(s.typeIcon ?? '🎵', wx + ww / 2, wy + wh / 2);
   }
 
-  // 왼쪽 위: 공연 종류 작은 배지 (채도 낮춘 색 + 밝기에 맞춘 글자색)
+  // 왼쪽 위: 공연 종류 작은 배지 (등급 색과 안 섞이게 유리 질감)
   if (s.typeName) {
     const bfs = Math.max(8, Math.round(bw * 0.048));
     ctx.font = `700 ${bfs}px ${KR}`;
@@ -386,46 +410,36 @@ export function drawPhotoCard(
     const bhgt = bfs * 1.7;
     const bxp = wx + bfs * 0.55, byp = wy + bfs * 0.55;
     roundRectPath(ctx, bxp, byp, bwid, bhgt, bhgt / 2);
-    ctx.fillStyle = color;
+    ctx.fillStyle = 'rgba(0,0,0,0.38)'; // 밝은 포스터 위에서도 글씨가 보이게 어둡게 한 겹
     ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = luminance(hexToRgb(color)) > 0.55 ? '#1b1b1f' : '#ffffff';
+    ctx.fillStyle = '#ffffff';
     ctx.fillText(label, bxp + bfs * 0.55, byp + bhgt / 2 + 0.5);
   }
   ctx.restore();
 
-  // 창 테두리
-  ctx.strokeStyle = rarity === 'rare' ? 'rgba(242,199,92,0.7)' : rarity === 'platinum' ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.45)';
-  ctx.lineWidth = Math.max(1, bw * 0.008);
-  roundRectPath(ctx, wx, wy, ww, wh, wr);
+  // 창 테두리: 인쇄된 그림처럼 아주 얇게
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1;
+  roundRectPath(ctx, wx + 0.5, wy + 0.5, ww - 1, wh - 1, wr);
   ctx.stroke();
 
   // 이름판
-  const pad = m;
-  const plateTop = wy + wh + m * 0.9;
-  const titleFs = Math.max(12, Math.round(bw * 0.078));
-  const metaFs = Math.max(9, Math.round(bw * 0.052));
-  const smallFs = Math.max(8, Math.round(bw * 0.046));
-  const textW = bw - pad * 2;
-
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
   ctx.font = `700 ${titleFs}px ${KR}`;
   ctx.fillStyle = '#ffffff';
-  // 원래 제목 그대로, 최대 2줄
-  const lines = wrap2(ctx, s.title, textW);
-  const lineH = titleFs * 1.18;
   lines.forEach((line, i) => ctx.fillText(line, bx + pad, plateTop + i * lineH));
 
   ctx.font = `500 ${metaFs}px ${KR}`;
   ctx.fillStyle = 'rgba(255,255,255,0.6)';
-  const metaY = plateTop + lines.length * lineH + titleFs * 0.2;
   ctx.fillText(ellipsize(ctx, `${formatDot(s.date)} · ${s.venue}`, textW), bx + pad, metaY);
 
   // 맨 아래 줄: 카드 번호 / 등급 표시
-  const footY = by + bh - pad - smallFs;
   ctx.strokeStyle = 'rgba(255,255,255,0.1)';
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -448,8 +462,13 @@ export function drawPhotoCard(
   ctx.lineWidth = Math.max(1.2, w * 0.007);
   roundRectPath(ctx, bx - 0.5, by - 0.5, bw + 1, bh + 1, br);
   ctx.stroke();
-  // 바깥 1px 진회색 외곽선
-  ctx.strokeStyle = 'rgba(30,30,36,0.85)';
+  // 패널 안쪽 하이라이트 1px
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1;
+  roundRectPath(ctx, bx + 1, by + 1, bw - 2, bh - 2, br);
+  ctx.stroke();
+  // 바깥 1px 외곽선
+  ctx.strokeStyle = rarity === 'platinum' ? '#5b606a' : 'rgba(30,30,36,0.85)';
   ctx.lineWidth = 1;
   roundRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r);
   ctx.stroke();
@@ -462,26 +481,14 @@ export interface RevealCard {
   rarity: Rarity;
 }
 
-// 시간 순서(1월 → 12월). 너무 많으면 레어 이상은 다 넣고 일반 카드를 한 해 전체에서 고르게 줄인다.
+// 함께한 스케줄 전부, 시간 순서(1월 → 12월)
 export async function renderRevealCards(
   result: RecapResult,
-  opts: { year: number; max?: number },
+  opts: { year: number },
 ): Promise<RevealCard[]> {
   await ensureFonts();
-  const max = opts.max ?? 20;
   const all = result.attended.map((s, i) => ({ s, no: i + 1, rarity: rarityOf(s) }));
-  const special = all.filter(c => c.rarity !== 'normal');
-  const normal = all.filter(c => c.rarity === 'normal');
-  let picked = all;
-  if (all.length > max) {
-    const keepSpecial = special.slice(-max);
-    const room = Math.max(0, max - keepSpecial.length);
-    // 일반 카드는 한 해 전체에서 고르게 뽑기
-    const step = normal.length / Math.max(1, room);
-    const keepNormal = Array.from({ length: Math.min(room, normal.length) }, (_, k) => normal[Math.floor(k * step)]);
-    picked = [...keepNormal, ...keepSpecial];
-  }
-  picked = [...picked].sort((a, b) => a.no - b.no); // 시간 순서 (1월 → 12월)
+  const picked = all;
 
   const posters = await Promise.all(picked.map(c => loadPoster(c.s.posterUrl)));
   const cw = 300, ch = cw / CARD_RATIO, m = 20;
