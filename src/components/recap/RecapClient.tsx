@@ -146,7 +146,7 @@ export default function RecapClient({ year, schedules }: { year: number; schedul
         <span className="min-w-0">
           <span className="block text-sm font-semibold text-white/90">공연비도 기록하기</span>
           <span className="block text-[11px] text-white/40 mt-0.5">
-            켜면 공연마다 티켓 금액을 입력할 수 있고 결산 이미지에 쓴 돈이 표시돼요.
+            켜면 공연마다 티켓 금액을 입력하고 결산 이미지에 쓴 돈이 표시돼요.
           </span>
           <span className="block text-[11px] text-white/40 mt-0.5">
             티켓 값은 현장 구매 제일 좋은 자리 기준으로 미리 들어가 있어요. 내가 간 좌석·등급에 맞춰 수정할 수 있어요.
