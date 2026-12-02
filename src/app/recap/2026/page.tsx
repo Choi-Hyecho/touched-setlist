@@ -9,15 +9,15 @@ export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: `${YEAR} TOUCHED RECAP — Setlist.Touched`,
-  description: `올해 터치드와 함께한 스케줄을 체크하고, 나만의 포토카드 바인더와 연말 결산 이미지를 만들어보세요.`,
+  description: `올해 터치드와 함께한 스케줄을 체크하고 나만의 포토카드 바인더와 연말 결산 이미지를 만들어보세요.`,
   openGraph: {
     title: `${YEAR} TOUCHED RECAP`,
-    description: '올해 함께한 터치드 스케줄 체크하고 나만의 연말 결산 만들기',
+    description: '올해 터치드와 함께한 스케줄을 체크하고 2026년 터치드 연말 결산 만들기',
   },
   twitter: {
     card: 'summary_large_image',
     title: `${YEAR} TOUCHED RECAP`,
-    description: '올해 함께한 터치드 스케줄 체크하고 나만의 연말 결산 만들기',
+    description: '올해 함께한 터치드 스케줄 체크하고 2026년 연말 결산 만들기',
   },
 };
 

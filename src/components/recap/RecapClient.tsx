@@ -96,7 +96,7 @@ export default function RecapClient({ year, schedules }: { year: number; schedul
         <span className="min-w-0">
           <span className="block text-sm font-semibold text-white/90">공연비도 기록하기</span>
           <span className="block text-[11px] text-white/40 mt-0.5">
-            켜면 공연마다 금액을 입력하고, 결산 이미지에 쓴 돈이 표시돼요.
+            켜면 공연마다 티켓 금액을 입력할 수 있고 결산 이미지에 쓴 돈이 표시돼요.
           </span>
           <span className="block text-[11px] text-white/40 mt-0.5">
             티켓 값은 현장 구매 제일 좋은 자리 기준으로 미리 들어가 있어요. 내가 간 좌석·등급에 맞춰 수정할 수 있어요.
@@ -279,9 +279,9 @@ function CheckStep({
                         value={price ?? ''}
                         onChange={e => setPrice(s.id, e.target.value)}
                         inputMode="numeric"
-                        placeholder="공연비 (무료면 비워두기)"
+                        placeholder="얼마? (무료면 비워두기)"
                         className="input-field text-sm py-1.5 flex-1"
-                        aria-label={`${s.title} 공연비`}
+                        aria-label={`${s.title} 티켓 값`}
                       />
                       <span className="text-xs text-white/40 w-24 text-right">{price ? formatWon(price) : '0원'}</span>
                     </div>
