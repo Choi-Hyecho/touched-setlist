@@ -96,6 +96,22 @@ function newCanvas() {
   return { canvas, ctx };
 }
 
+// 헤더 오른쪽 TOUCHED 로고 (public/recap/touched-logo.png, 300×47 흰색) — 못 불러오면 글자로
+const LOGO_URL = '/recap/touched-logo.png';
+function drawTouchedLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement | null, right: number, top: number) {
+  if (logo) {
+    const h = 38;
+    const w = h * (logo.width / logo.height);
+    ctx.drawImage(logo, right - w, top, w, h);
+    return;
+  }
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'right';
+  ctx.font = `800 34px ${MONT}`;
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.fillText('TOUCHED', right, top + 2);
+}
+
 function drawFooter(ctx: CanvasRenderingContext2D, year: number, y = H - 34) {
   // 한 줄: SETLIST.TOUCHED · 사이트주소/recap/연도
   const brand = 'SETLIST.TOUCHED';
@@ -507,7 +523,7 @@ export async function renderRevealCards(
 export async function renderBinderPages(result: RecapResult, opts: { year: number }): Promise<string[]> {
   await ensureFonts();
   const cards = result.attended;
-  const posters = await Promise.all(cards.map(c => loadPoster(c.posterUrl)));
+  const [logo, ...posters] = await Promise.all([loadPoster(LOGO_URL), ...cards.map(c => loadPoster(c.posterUrl))]);
 
   const pages: { start: number; items: RecapSchedule[] }[] = [];
   for (let i = 0; i < cards.length; i += BINDER_PAGE_SIZE) pages.push({ start: i, items: cards.slice(i, i + BINDER_PAGE_SIZE) });
@@ -543,10 +559,9 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
     const rw = ctx.measureText('RECAP').width;
     ctx.fillStyle = RED;
     ctx.fillText('.', left + rw + 2, 36);
+    drawTouchedLogo(ctx, logo, right, 44);
+    ctx.textBaseline = 'top';
     ctx.textAlign = 'right';
-    ctx.font = `800 34px ${MONT}`;
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.fillText('TOUCHED', right, 48);
     ctx.font = `500 26px ${MONO}`;
     ctx.fillStyle = 'rgba(255,255,255,0.4)';
     ctx.fillText(pages.length > 1 ? `${opts.year} · ${pageIdx + 1}/${pages.length}` : String(opts.year), right, 92);
@@ -652,6 +667,7 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
 // ── 통계 페이지 ─────────────────────────────────────────────
 export async function renderStatsImage(result: RecapResult, opts: { year: number; showMoney: boolean }): Promise<string> {
   await ensureFonts();
+  const logo = await loadPoster(LOGO_URL);
   // 칭호 이모지는 기기마다 캔버스 이모지 글꼴이 달라 안 나오는 경우가 있어 이미지로 그린다
   const emojis = [result.title.emoji, ...result.badges.map(b => b.emoji)];
   const emojiImgs = new Map<string, HTMLImageElement | null>();
@@ -708,10 +724,9 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
   const rw = ctx.measureText('RECAP').width;
   ctx.fillStyle = RED;
   ctx.fillText('.', left + rw + 2, y);
+  drawTouchedLogo(ctx, logo, right, y + 8);
+  ctx.textBaseline = 'top';
   ctx.textAlign = 'right';
-  ctx.font = `800 34px ${MONT}`;
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.fillText('TOUCHED', right, y + 12);
   ctx.font = `500 26px ${MONO}`;
   ctx.fillStyle = 'rgba(255,255,255,0.4)';
   ctx.fillText(String(opts.year), right, y + 56);
@@ -722,10 +737,10 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
   // 숫자 요약
   y += 32;
   const stats: { label: string; value: string; unit: string }[] = [
-    { label: '함께한 스케줄', value: String(result.attendedCount), unit: '개' },
-    { label: '출석률', value: String(result.attendRate), unit: '%' },
+    { label: '모은 카드', value: String(result.attendedCount), unit: '장' },
+    { label: '도감 완성도', value: String(result.attendedCount), unit: `/ ${result.totalSchedules}` },
   ];
-  if (opts.showMoney) stats.push({ label: '공연비를 얼마나 썼지?', value: result.totalSpent.toLocaleString('ko-KR'), unit: '원' });
+  if (opts.showMoney) stats.push({ label: '얼마나 썼지?', value: result.totalSpent.toLocaleString('ko-KR'), unit: '원' });
 
   const colW = innerW / stats.length;
   stats.forEach((s, i) => {
