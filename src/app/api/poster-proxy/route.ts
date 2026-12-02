@@ -23,7 +23,11 @@ export async function GET(request: NextRequest) {
       status: 200,
       headers: {
         'Content-Type': contentType,
-        'Cache-Control': 'public, max-age=3600',
+        // CDN(Netlify)이 ?url= 을 무시하고 한 이미지를 모든 요청에 돌려주지 않도록
+        // 브라우저에만 캐시하고, 혹시 CDN이 캐시하더라도 쿼리별로 구분
+        'Cache-Control': 'private, max-age=3600',
+        'Netlify-CDN-Cache-Control': 'no-store',
+        'Netlify-Vary': 'query',
       },
     });
   } catch {

@@ -362,7 +362,22 @@ function ResultStep({ year, result, showMoney }: { year: number; result: RecapRe
       {error && <p className="text-xs text-red-400">{error}</p>}
 
       {images.length === 0 && generating && (
-        <div className="w-full rounded-xl animate-pulse" style={{ aspectRatio: '4 / 5', background: 'rgba(255,255,255,0.04)' }} />
+        <div
+          className="w-full rounded-xl flex flex-col items-center justify-center gap-3 border border-white/[0.06]"
+          style={{ aspectRatio: '4 / 5', background: 'rgba(255,255,255,0.03)' }}
+        >
+          <Loader className="w-7 h-7 animate-spin text-[#E62D2D]" />
+          <p className="text-sm font-semibold text-white/80">결산 이미지 만드는 중이에요…</p>
+          <p className="text-[11px] text-white/40 text-center px-6">
+            포스터 {result.attendedCount}장을 불러와서 포토카드로 만들고 있어요.<br />잠시만 기다려 주세요.
+          </p>
+        </div>
+      )}
+
+      {images.length > 0 && generating && (
+        <div className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-white/70 border border-white/[0.06]" style={{ background: 'rgba(255,255,255,0.03)' }}>
+          <Loader className="w-3.5 h-3.5 animate-spin text-[#E62D2D]" /> 이미지를 다시 만드는 중이에요…
+        </div>
       )}
 
       {images.map(img => (

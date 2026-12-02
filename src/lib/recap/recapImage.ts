@@ -14,7 +14,7 @@ const KR = "'Pretendard Variable', Pretendard, sans-serif";
 const MONT = 'Montserrat, ' + KR;
 const MONO = "'JetBrains Mono', monospace";
 const CARD_RATIO = 2 / 3; // 가로/세로 (포스터 비율과 거의 같아 덜 잘림)
-const BINDER_PAGE_SIZE = 16;
+const BINDER_PAGE_SIZE = 9; // 3×3 — 카드를 크게
 
 // ── 공통 유틸 ────────────────────────────────────────────────
 function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
@@ -75,7 +75,8 @@ function loadPoster(url: string | null): Promise<HTMLImageElement | null> {
       // 1) 서버 프록시 → 2) 실패하면 원본 주소 직접(CORS 허용된 곳이면 성공)
       const abs = url.startsWith('/') ? new URL(url, window.location.origin).toString() : url;
       if (abs.startsWith(window.location.origin)) return tryLoad(abs);
-      return (await tryLoad(`/api/poster-proxy?url=${encodeURIComponent(abs)}`)) ?? tryLoad(abs);
+      // v=2: 예전에 잘못 캐시된 응답을 피하기 위한 버전 표시
+      return (await tryLoad(`/api/poster-proxy?v=2&url=${encodeURIComponent(abs)}`)) ?? tryLoad(abs);
     })());
   }
   return imageCache.get(url)!;
@@ -272,12 +273,12 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
   const posters = await Promise.all(cards.map(c => loadPoster(c.posterUrl)));
 
   const pages: { start: number; items: RecapSchedule[] }[] = [];
-  if (cards.length <= 9) pages.push({ start: 0, items: cards });
-  else for (let i = 0; i < cards.length; i += BINDER_PAGE_SIZE) pages.push({ start: i, items: cards.slice(i, i + BINDER_PAGE_SIZE) });
+  for (let i = 0; i < cards.length; i += BINDER_PAGE_SIZE) pages.push({ start: i, items: cards.slice(i, i + BINDER_PAGE_SIZE) });
+  if (pages.length === 0) pages.push({ start: 0, items: [] });
 
   return pages.map((page, pageIdx) => {
     const { canvas, ctx } = newCanvas();
-    const cols = cards.length <= 9 ? 3 : 4;
+    const cols = 3;
     const rows = cols;
 
     // 바인더 속지 배경
@@ -307,33 +308,21 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
     const left = spineW + 52;
     const right = W - 56;
 
-    // 헤더
+    // 헤더 (간단히 한 줄)
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
-    ctx.font = `800 58px ${MONT}`;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText('PHOTOCARD', left, 62);
-    const pw = ctx.measureText('PHOTOCARD').width;
-    ctx.fillStyle = RED;
-    ctx.fillText('.', left + pw + 2, 62);
-
-    ctx.textAlign = 'right';
-    ctx.font = `500 24px ${MONO}`;
-    ctx.fillStyle = 'rgba(255,255,255,0.4)';
-    ctx.fillText(pages.length > 1 ? `${opts.year}  ${pageIdx + 1}/${pages.length}` : String(opts.year), right, 62);
-    ctx.font = `600 28px ${KR}`;
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.fillText(`내가 간 터치드 · ${cards.length}장`, right, 96);
-
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(left, 150); ctx.lineTo(right, 150); ctx.stroke();
-    ctx.strokeStyle = RED;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(left, 150); ctx.lineTo(left + 52, 150); ctx.stroke();
+    ctx.font = `700 30px ${KR}`;
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillText(`${opts.year} 터치드 결산`, left, 44);
+    if (pages.length > 1) {
+      ctx.textAlign = 'right';
+      ctx.font = `500 24px ${MONO}`;
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.fillText(`${pageIdx + 1}/${pages.length}`, right, 48);
+    }
 
     // 포켓 그리드
-    const gridTop = 182, gridBottom = H - 96;
+    const gridTop = 100, gridBottom = H - 96;
     const gap = cols === 3 ? 18 : 14;
     const pocketPad = cols === 3 ? 12 : 9;
     let cellH = (gridBottom - gridTop - gap * (rows - 1)) / rows;
@@ -444,12 +433,12 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
   ctx.fillStyle = RED;
   ctx.fillText('.', left + rw + 2, y);
   ctx.textAlign = 'right';
+  ctx.font = `800 34px ${MONT}`;
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.fillText('TOUCHED', right, y + 12);
   ctx.font = `500 26px ${MONO}`;
   ctx.fillStyle = 'rgba(255,255,255,0.4)';
-  ctx.fillText(String(opts.year), right, y + 8);
-  ctx.font = `600 32px ${KR}`;
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.fillText('터치드 연말결산', right, y + 46);
+  ctx.fillText(String(opts.year), right, y + 56);
 
   y += 118;
   divider(y);
