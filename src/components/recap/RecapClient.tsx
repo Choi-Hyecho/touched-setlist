@@ -362,9 +362,6 @@ function ResultStep({ year, result, showMoney }: { year: number; result: RecapRe
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-white/40">
-        트위터에 사진 {Math.min(images.length, 4)}장으로 올리기 좋아요{images.length > 4 ? ' (4장씩 나눠 올려주세요)' : ''}.
-      </p>
       {error && <p className="text-xs text-red-400">{error}</p>}
 
       {images.length === 0 && generating && (
