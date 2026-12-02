@@ -308,21 +308,36 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
     const left = spineW + 32;
     const right = W - 36;
 
-    // 헤더 (간단히 한 줄)
+    // 상단 빨간 띠 (통계 이미지와 동일)
+    ctx.fillStyle = RED;
+    ctx.fillRect(0, 0, W, 6);
+
+    // 헤더: RECAP. / TOUCHED 2026
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
-    ctx.font = `700 30px ${KR}`;
+    ctx.font = `800 60px ${MONT}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('RECAP', left, 40);
+    const rw = ctx.measureText('RECAP').width;
+    ctx.fillStyle = RED;
+    ctx.fillText('.', left + rw + 2, 40);
+    ctx.textAlign = 'right';
+    ctx.font = `800 26px ${MONT}`;
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.fillText(`${opts.year} 터치드 결산`, left, 44);
-    if (pages.length > 1) {
-      ctx.textAlign = 'right';
-      ctx.font = `500 24px ${MONO}`;
-      ctx.fillStyle = 'rgba(255,255,255,0.4)';
-      ctx.fillText(`${pageIdx + 1}/${pages.length}`, right, 48);
-    }
+    ctx.fillText('TOUCHED', right, 44);
+    ctx.font = `500 22px ${MONO}`;
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    ctx.fillText(pages.length > 1 ? `${opts.year} · ${pageIdx + 1}/${pages.length}` : String(opts.year), right, 78);
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(left, 122); ctx.lineTo(right, 122); ctx.stroke();
+    ctx.strokeStyle = RED;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(left, 122); ctx.lineTo(left + 52, 122); ctx.stroke();
 
     // 포켓 그리드
-    const gridTop = 100, gridBottom = H - 96;
+    const gridTop = 144, gridBottom = H - 96;
     const gap = 16;
     const pocketPad = 10;
     let cellH = (gridBottom - gridTop - gap * (rows - 1)) / rows;
@@ -443,6 +458,12 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
   y += 118;
   divider(y);
 
+  // 본문(숫자 요약 + 공연 종류)을 헤더~푸터 사이 세로 가운데에 배치
+  const legendRowsPre = Math.max(1, Math.ceil(Math.min(6, result.byType.length) / 2));
+  const bodyH = 178 + 36 + 46 + 18 + 24 + legendRowsPre * 40 + 8 + (result.platinumCount || result.rareCount ? 36 : 0);
+  const bodyBottom = pY + pH - 120;
+  y += Math.max(0, (bodyBottom - y - bodyH) / 2);
+
   // 숫자 요약
   y += 40;
   const stats: { label: string; value: string; unit: string }[] = [
@@ -527,52 +548,6 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
     if (result.rareCount) parts.push(`레어 ${result.rareCount}장`);
     ctx.fillText(`포토카드 ${parts.join(' · ')}`, left, y);
     y += 36;
-  }
-
-  y += 24;
-  divider(y);
-
-  // 가장 많이 들은 곡
-  y += 36;
-  sectionLabel('공연에서 제일 많이 들은 곡', y);
-  y += 50;
-  if (result.mostHeard.length === 0) {
-    ctx.textAlign = 'left';
-    ctx.font = `500 30px ${KR}`;
-    ctx.fillStyle = 'rgba(255,255,255,0.3)';
-    ctx.fillText('세트리스트가 있는 공연을 체크해 주세요', left, y);
-  } else {
-    const top = result.heard[0];
-    ctx.textAlign = 'right';
-    ctx.font = `600 30px ${KR}`;
-    const ct = `${top.count}회`;
-    const ctW = ctx.measureText(ct).width;
-    ctx.fillStyle = 'rgba(255,190,50,0.9)';
-    ctx.fillText(ct, right, y + 14);
-    ctx.textAlign = 'left';
-    const fs = fitFont(ctx, top.title, sz => `700 ${sz}px ${KR}`, innerW - ctW - 40, 56, 34);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(top.title, left, y + (56 - fs) * 0.5);
-    y += 86;
-
-    const listBottom = pY + pH - 110;
-    const rest = result.heard.slice(1, 5);
-    const rowH = 46;
-    rest.forEach((h, i) => {
-      const ry = y + i * rowH;
-      if (ry + rowH > listBottom) return;
-      ctx.textAlign = 'left';
-      ctx.font = `500 24px ${MONO}`;
-      ctx.fillStyle = 'rgba(230,45,45,0.7)';
-      ctx.fillText(String(i + 2), left, ry + 2);
-      ctx.font = `500 28px ${KR}`;
-      ctx.fillStyle = 'rgba(255,255,255,0.82)';
-      ctx.fillText(ellipsize(ctx, h.title, innerW - 160), left + 44, ry);
-      ctx.textAlign = 'right';
-      ctx.font = `500 24px ${KR}`;
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
-      ctx.fillText(`${h.count}회`, right, ry + 2);
-    });
   }
 
   drawFooter(ctx, opts.year, pY + pH - 26);
