@@ -725,7 +725,7 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
     { label: '함께한 스케줄', value: String(result.attendedCount), unit: '개' },
     { label: '출석률', value: String(result.attendRate), unit: '%' },
   ];
-  if (opts.showMoney) stats.push({ label: '공연비', value: result.totalSpent.toLocaleString('ko-KR'), unit: '원' });
+  if (opts.showMoney) stats.push({ label: '공연비를 얼마나 썼지?', value: result.totalSpent.toLocaleString('ko-KR'), unit: '원' });
 
   const colW = innerW / stats.length;
   stats.forEach((s, i) => {
