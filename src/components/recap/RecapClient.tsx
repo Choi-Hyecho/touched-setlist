@@ -215,6 +215,9 @@ function CheckStep({
 
   return (
     <div className="space-y-6">
+      <p className="text-[11px] text-white/45 rounded-lg px-3 py-2 border border-white/[0.06]" style={{ background: 'rgba(59,130,246,0.06)' }}>
+        📺 방송 녹화 · 📻 라디오 일정은 <span className="text-white/75 font-semibold">공개방청이 가능했던 일정만</span> 있어요.
+      </p>
       {byMonth.map(([month, list]) => (
         <section key={month} className="space-y-2">
           <h2 className="text-xs font-semibold text-white/40 px-1" style={{ fontFamily: 'JetBrains Mono, monospace' }}>

@@ -14,7 +14,7 @@ const KR = "'Pretendard Variable', Pretendard, sans-serif";
 const MONT = 'Montserrat, ' + KR;
 const MONO = "'JetBrains Mono', monospace";
 const CARD_RATIO = 2 / 3; // 가로/세로 (포스터 비율과 거의 같아 덜 잘림)
-const BINDER_PAGE_SIZE = 9; // 3×3 — 카드를 크게
+const BINDER_PAGE_SIZE = 12; // 4열 × 3행
 
 // ── 공통 유틸 ────────────────────────────────────────────────
 function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
@@ -278,8 +278,8 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
 
   return pages.map((page, pageIdx) => {
     const { canvas, ctx } = newCanvas();
-    const cols = 3;
-    const rows = cols;
+    const cols = 4;
+    const rows = 3;
 
     // 바인더 속지 배경
     const bg = ctx.createLinearGradient(0, 0, W, H);
@@ -305,8 +305,8 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
       ctx.stroke();
     });
 
-    const left = spineW + 52;
-    const right = W - 56;
+    const left = spineW + 32;
+    const right = W - 36;
 
     // 헤더 (간단히 한 줄)
     ctx.textBaseline = 'top';
@@ -323,8 +323,8 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
 
     // 포켓 그리드
     const gridTop = 100, gridBottom = H - 96;
-    const gap = cols === 3 ? 18 : 14;
-    const pocketPad = cols === 3 ? 12 : 9;
+    const gap = 16;
+    const pocketPad = 10;
     let cellH = (gridBottom - gridTop - gap * (rows - 1)) / rows;
     let cardH = cellH - pocketPad * 2;
     let cardW = cardH * CARD_RATIO;
