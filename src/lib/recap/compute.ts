@@ -172,19 +172,19 @@ interface TitleStats {
 }
 
 const TITLE_RULES: { title: RecapTitle; test: (t: TitleStats) => boolean; badge?: boolean }[] = [
-  { title: { emoji: '👑', name: '터치드 그 자체', desc: '올해 모든 일정을 함께했어요' },
+  { title: { emoji: '👑', name: '터치드 그 자체', desc: '올해 거의 모든 순간을 함께했어요' },
     test: t => t.count >= 1 && t.attendRate >= 95 },
   { title: { emoji: '🏅', name: '프로 출석러', desc: '거의 모든 스케줄에 함께했어요' },
     test: t => t.attendRate >= 80 && t.attendRate < 95 },
-  { title: { emoji: '✈️', name: '국경 없는 터치드 사랑', desc: '바다 건너까지 따라갔어요' },
+  { title: { emoji: '✈️', name: '국경 없는 터치드 사랑', desc: '국경도 우리 사랑을 막을 순 없어요' },
     test: t => t.overseas >= 2 },
-  { title: { emoji: '🎫', name: '단콘 개근러', desc: '단독 콘서트는 하나도 안 놓쳤어요' },
+  { title: { emoji: '🎫', name: '단콘 개근러', desc: '단콘을 하나도 놓치지 않았어요' },
     test: t => t.concertTotal >= 2 && t.concertAttended >= t.concertTotal },
   { title: { emoji: '🎪', name: '페스티벌 헌터', desc: '잔디밭과 스탠딩의 주인' },
     test: t => t.festival >= 5 || (t.festival >= 3 && t.festival / Math.max(1, t.count) >= 0.5) },
   { title: { emoji: '💎', name: '레어 컬렉터', desc: '굵직한 무대는 다 챙겼어요' },
     test: t => t.rare >= 3 },
-  { title: { emoji: '📺', name: '방청 마스터', desc: '방송국 앞 줄서기 장인' },
+  { title: { emoji: '📺', name: '방청 마스터', desc: '방송 무대도 빠짐없이 함께했어요' },
     test: t => t.broadcast >= 3 },
   { title: { emoji: '🗺️', name: '동에 번쩍 서에 번쩍', desc: '여러 도시를 누볐어요' },
     test: t => t.cities >= 5 },
