@@ -16,7 +16,7 @@ function CardBack({ year, className }: { year: number; className: string }) {
         <div className="po-back-pattern" />
         <div className="po-back-recap">RECAP<span>.</span></div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/recap/touched-logo.png" alt="TOUCHED" className="po-back-logo" draggable={false} />
+        <img src="/recap/touched-logo.png" alt="TOUCHED" className="po-back-logo" width={300} height={47} loading="eager" decoding="sync" draggable={false} />
         <div className="po-back-year">{year}</div>
       </div>
       <div className="po-back-sheen" />
@@ -148,9 +148,14 @@ export default function PackOpening({
             </div>
           </div>
         )}
-        {/* 팩에서 올라오는 카드 뒷면 → 뒤집히면서 첫 카드 */}
-        {phase === 'opening' && <CardBack year={year} className="po-back-rise" />}
-        {phase === 'flipping' && <CardBack year={year} className="po-back-flip" />}
+        {/* 팩에서 올라오는 카드 뒷면 → 뒤집히면서 첫 카드.
+            처음부터 숨겨서 만들어 두어 로고를 미리 불러오고, 같은 요소를 계속 써서 다시 로딩되지 않게 */}
+        {(phase === 'packing' || phase === 'ready' || phase === 'opening' || phase === 'flipping') && (
+          <CardBack
+            year={year}
+            className={phase === 'opening' ? 'po-back-rise' : phase === 'flipping' ? 'po-back-flip' : 'po-back-wait'}
+          />
+        )}
 
         {/* 한 장씩 */}
         {phase === 'reveal' && (
@@ -174,7 +179,7 @@ export default function PackOpening({
               );
             })}
             {current && (
-              <div key={current.id + idx} className={`po-card po-card-${current.rarity}`}>
+              <div key={current.id + idx} className={`po-card po-card-${current.rarity}${idx === 0 ? ' po-card-first' : ''}`}>
                 {current.rarity === 'platinum' && <div className="po-halo" />}
                 {current.rarity !== 'normal' && <div className="po-orb" />}
                 <img src={current.url} alt="" className="po-card-img" />
@@ -276,16 +281,18 @@ const CSS = `
   background:repeating-linear-gradient(45deg,rgba(255,255,255,.03) 0 1px,transparent 1px 11px),repeating-linear-gradient(-45deg,rgba(255,255,255,.03) 0 1px,transparent 1px 11px)}
 .po-back-recap{position:relative;font:800 30px Montserrat,sans-serif;color:#fff;letter-spacing:.06em;line-height:1}
 .po-back-recap span{color:#E62D2D}
-.po-back-logo{position:relative;width:76%;height:auto;filter:drop-shadow(0 2px 10px rgba(0,0,0,.6))}
+.po-back-logo{position:relative;width:76%;height:auto;aspect-ratio:300/47;flex:none;filter:drop-shadow(0 2px 10px rgba(0,0,0,.6))}
 .po-back-year{position:relative;font:500 18px 'JetBrains Mono',monospace;color:rgba(255,255,255,.55);letter-spacing:.35em;padding-left:.35em;line-height:1}
 .po-back-sheen{position:absolute;inset:0;border-radius:inherit;pointer-events:none;mix-blend-mode:screen;
   background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.32) 47%,transparent 58%);background-size:250% 100%;animation:po-back-sheen 2.8s ease-in-out infinite}
-.po-back-rise{z-index:1;animation:po-rise .8s .2s cubic-bezier(.2,.8,.3,1) both}
+.po-back-wait{z-index:1;opacity:0}
+.po-back-rise{z-index:1;animation:po-rise .8s .15s cubic-bezier(.3,.7,.3,1) both}
 .po-back-flip{animation:po-flip .55s .22s cubic-bezier(.5,0,.75,0) forwards}
 /* 카드 */
 .po-card{position:absolute;inset:0;z-index:20;animation:po-pop .32s cubic-bezier(.2,.9,.3,1.25) both}
 .po-card-img{position:relative;width:100%;height:100%;object-fit:contain;z-index:2}
 .po-card-rare,.po-card-platinum{animation:po-pop-special .6s .38s cubic-bezier(.2,.9,.3,1.3) both}
+.po-root .po-card.po-card-first{animation:po-unflip .35s cubic-bezier(.2,.8,.3,1) both}
 .po-card-rare .po-card-img{animation:po-glow-gold 1.4s .38s ease-out both}
 .po-card-platinum .po-card-img{animation:po-glow-plat 2s .38s ease-out both}
 .po-card-sweep{position:absolute;inset:5%;z-index:3;border-radius:14px;overflow:hidden;pointer-events:none;
@@ -332,8 +339,9 @@ const CSS = `
 @keyframes po-bounce{0%,100%{transform:translateY(0) scale(1)}30%{transform:translateY(-16px) scale(1.03) rotate(-2deg)}60%{transform:translateY(0) scale(.98) rotate(1.5deg)}}
 @keyframes po-sheen{0%{transform:translateX(-120%)}60%,100%{transform:translateX(120%)}}
 @keyframes po-tear{to{transform:translate(40%,-260%) rotate(28deg);opacity:0}}
-@keyframes po-drop{0%{transform:translateY(0)}20%{transform:translateY(-4%)}100%{transform:translateY(120%) rotate(-6deg);opacity:0}}
-@keyframes po-rise{0%{transform:translateY(22%) scale(.86)}100%{transform:none}}
+@keyframes po-drop{0%{transform:translateY(0);opacity:1}20%{transform:translateY(-4%);opacity:1}70%{opacity:1}100%{transform:translateY(120%) rotate(-6deg);opacity:0}}
+@keyframes po-rise{0%{transform:translateY(6%) scale(.76)}45%{transform:translateY(-16%) scale(.8)}100%{transform:none}}
+@keyframes po-unflip{0%{transform:rotateY(-90deg) scale(1.08)}100%{transform:none}}
 @keyframes po-pop{0%{transform:translateY(45%) scale(.8) rotateY(70deg)}65%{transform:translateY(-3%) scale(1.04) rotateY(-5deg)}100%{transform:none}}
 @keyframes po-pop-special{0%{transform:translateY(45%) scale(.6) rotateY(80deg);opacity:0}1%{opacity:1}65%{transform:translateY(-3%) scale(1.06) rotateY(-6deg);opacity:1}100%{transform:none;opacity:1}}
 @keyframes po-orb{0%{transform:scale(.2);opacity:0}70%{transform:scale(5);opacity:1}100%{transform:scale(9);opacity:0}}

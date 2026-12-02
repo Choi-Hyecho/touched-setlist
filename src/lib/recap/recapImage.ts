@@ -750,7 +750,7 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
 
   // 칭호 카드
   {
-    const boxH = result.badges.length ? 176 : 136;
+    const boxH = result.badges.length ? 200 : 160; // 아래 여백 넉넉히
     const boxR = 20;
     roundRectPath(ctx, left, y, innerW, boxH, boxR);
     const tg = ctx.createLinearGradient(left, y, left + innerW, y + boxH);
@@ -819,7 +819,7 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
   }
   y += 48;
   {
-    const chartH = result.badges.length ? 220 : 260;
+    const chartH = result.badges.length ? 196 : 236;
     const slot = innerW / 12;
     const barW = Math.min(44, slot * 0.58);
     // 가이드 선
