@@ -420,7 +420,7 @@ function ResultStep({ year, result, showMoney }: { year: number; result: RecapRe
   const shareText = useMemo(() => {
     const url = typeof window === 'undefined' ? '' : `${window.location.origin}/recap/${year}`;
     return [
-      `${year} 터치드 연말 결산 🎴`,
+      `${year} 터치드 연말 결산 ✨`,
       `모은 카드 ${result.attendedCount}장 · 도감 완성도 ${result.attendRate}%`,
       `칭호 「${result.title.name}」`,
       '',
