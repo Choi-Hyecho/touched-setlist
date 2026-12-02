@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { Check, Loader, Download, RotateCcw, Lock } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Loader, Download, RotateCcw, Lock, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   computeRecap, rarityOf, typeColor, formatMdWeekday, formatWon,
   EMPTY_RECAP_STATE,
@@ -12,7 +12,7 @@ import { renderBinderPages, renderStatsImage } from '@/lib/recap/recapImage';
 type Step = 'check' | 'result';
 
 const STEPS: { key: Step; label: string }[] = [
-  { key: 'check', label: '다녀온 공연 체크' },
+  { key: 'check', label: '함께한 스케쥴 체크' },
   { key: 'result', label: '결산 이미지' },
 ];
 
@@ -78,7 +78,7 @@ export default function RecapClient({ year, schedules }: { year: number; schedul
           {year} RECAP<span className="text-touched-primary">.</span>
         </h1>
         <p className="text-sm text-white/55 leading-relaxed">
-          올해 다녀온 터치드 공연을 체크하면, 포스터로 만든 나만의 포토카드 바인더와 연말결산 이미지를 만들어 드려요.
+          올해 터치드와 함께한 스케쥴을 체크하면, 포스터로 만든 나만의 포토카드 바인더와 연말결산 이미지를 만들어 드려요.
         </p>
         <p className="text-[11px] text-white/35 flex items-center gap-1">
           <Lock className="w-3 h-3" /> 입력한 내용은 이 기기 브라우저에만 저장되고 서버로 전송되지 않아요.
@@ -345,6 +345,20 @@ function ResultStep({ year, result, showMoney }: { year: number; result: RecapRe
     [statsImage, binderImages, year],
   );
 
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [current, setCurrent] = useState(0);
+  const onScroll = () => {
+    const el = scrollerRef.current;
+    if (!el || !el.clientWidth) return;
+    setCurrent(Math.round(el.scrollLeft / (el.clientWidth + 12)));
+  };
+  const goTo = (i: number) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const idx = Math.max(0, Math.min(images.length - 1, i));
+    el.scrollTo({ left: idx * (el.clientWidth + 12), behavior: 'smooth' });
+  };
+
   const download = (url: string, name: string) => {
     const link = document.createElement('a');
     link.download = name;
@@ -357,7 +371,7 @@ function ResultStep({ year, result, showMoney }: { year: number; result: RecapRe
   };
 
   if (result.attendedCount === 0) {
-    return <p className="text-sm text-white/40 text-center py-16">1단계에서 다녀온 공연을 먼저 체크해 주세요.</p>;
+    return <p className="text-sm text-white/40 text-center py-16">1단계에서 함께한 스케쥴을 먼저 체크해 주세요.</p>;
   }
 
   return (
@@ -383,29 +397,80 @@ function ResultStep({ year, result, showMoney }: { year: number; result: RecapRe
         </div>
       )}
 
-      {images.map(img => (
-        <div key={img.name} className="card space-y-3">
+      {images.length > 0 && (
+        <div className="card space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className={sectionTitle} style={{ fontFamily: 'Montserrat, sans-serif' }}>{img.label}</h2>
+            <h2 className={sectionTitle} style={{ fontFamily: 'Montserrat, sans-serif' }}>
+              {images[Math.min(current, images.length - 1)]?.label}
+              <span className="ml-2 text-white/30 font-normal">{Math.min(current, images.length - 1) + 1}/{images.length}</span>
+            </h2>
             <button
               type="button"
-              onClick={() => download(img.url, img.name)}
+              onClick={() => { const img = images[Math.min(current, images.length - 1)]; if (img) download(img.url, img.name); }}
               className="flex items-center gap-1 text-xs text-white/60 hover:text-white transition"
             >
-              <Download className="w-3.5 h-3.5" /> 저장
+              <Download className="w-3.5 h-3.5" /> 이 장 저장
             </button>
           </div>
+
           <div className="relative">
-            <img
-              src={img.url}
-              alt={`${year} 터치드 연말결산 ${img.label}`}
-              className="w-full h-auto rounded-xl border border-white/[0.08]"
-              style={{ WebkitTouchCallout: 'default', opacity: generating ? 0.5 : 1 }}
-            />
-            {generating && <Loader className="w-5 h-5 animate-spin text-white/60 absolute inset-0 m-auto" />}
+            <div
+              ref={scrollerRef}
+              onScroll={onScroll}
+              className="flex overflow-x-auto snap-x snap-mandatory gap-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {images.map(img => (
+                <div key={img.name} className="relative snap-center flex-shrink-0 w-full">
+                  <img
+                    src={img.url}
+                    alt={`${year} 터치드 연말결산 ${img.label}`}
+                    className="w-full h-auto rounded-xl border border-white/[0.08]"
+                    style={{ WebkitTouchCallout: 'default', opacity: generating ? 0.5 : 1 }}
+                  />
+                  {generating && <Loader className="w-5 h-5 animate-spin text-white/60 absolute inset-0 m-auto" />}
+                </div>
+              ))}
+            </div>
+            {images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="이전 이미지"
+                  onClick={() => goTo(current - 1)}
+                  disabled={current === 0}
+                  className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full items-center justify-center bg-black/60 text-white disabled:opacity-0 transition"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="다음 이미지"
+                  onClick={() => goTo(current + 1)}
+                  disabled={current >= images.length - 1}
+                  className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full items-center justify-center bg-black/60 text-white disabled:opacity-0 transition"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </>
+            )}
           </div>
+
+          {images.length > 1 && (
+            <div className="flex justify-center gap-1.5">
+              {images.map((img, i) => (
+                <button
+                  key={img.name}
+                  type="button"
+                  aria-label={`${i + 1}번째 이미지`}
+                  onClick={() => goTo(i)}
+                  className="h-1.5 rounded-full transition-all"
+                  style={{ width: i === current ? 18 : 6, background: i === current ? '#E62D2D' : 'rgba(255,255,255,0.2)' }}
+                />
+              ))}
+            </div>
+          )}
         </div>
-      ))}
+      )}
 
       {images.length > 0 && (
         <button

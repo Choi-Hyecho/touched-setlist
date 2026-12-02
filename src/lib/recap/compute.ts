@@ -52,9 +52,20 @@ export interface TypeCount {
   count: number;
 }
 
+export interface RecapTitle {
+  emoji: string;
+  name: string;
+  desc: string;
+}
+
 export interface RecapResult {
   attended: RecapSchedule[]; // 날짜순
   attendedCount: number;
+  totalSchedules: number;    // 오늘까지 있었던 올해 일정 수 (출석률 분모)
+  attendRate: number;        // 0~100
+  byMonth: number[];         // 1~12월 다녀온 공연 수 (index 0 = 1월)
+  title: RecapTitle;         // 대표 칭호
+  badges: RecapTitle[];      // 그 밖에 해당하는 칭호 (최대 3개)
   totalSpent: number;
   totalHeard: number;
   uniqueSongs: number;
@@ -102,9 +113,35 @@ export function computeRecap(schedules: RecapSchedule[], state: RecapState): Rec
   }
   const byType = Array.from(typeMap.values()).sort((a, b) => b.count - a.count);
 
+  const byMonth = Array.from({ length: 12 }, () => 0);
+  for (const s of attended) byMonth[Number(s.date.slice(5, 7)) - 1] += 1;
+
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const pastSchedules = schedules.filter(s => s.date <= today);
+  const totalSchedules = Math.max(pastSchedules.length, attended.length);
+  const attendRate = totalSchedules ? Math.round((attended.length / totalSchedules) * 100) : 0;
+
+  const { title, badges } = pickTitles({
+    count: attended.length,
+    attendRate,
+    overseas: attended.filter(s => s.isOverseas).length,
+    rare: attended.filter(s => rarityOf(s) === 'rare').length,
+    concertAttended: attended.filter(s => CONCERT.test(s.typeName ?? '')).length,
+    concertTotal: pastSchedules.filter(s => CONCERT.test(s.typeName ?? '')).length,
+    festival: attended.filter(s => FESTIVAL.test(s.typeName ?? '')).length,
+    broadcast: attended.filter(s => BROADCAST.test(s.typeName ?? '')).length,
+    cities: new Set(attended.map(s => (s.city ?? '').trim()).filter(Boolean)).size,
+  });
+
   return {
     attended,
     attendedCount: attended.length,
+    totalSchedules,
+    attendRate,
+    byMonth,
+    title,
+    badges,
     totalSpent,
     totalHeard,
     uniqueSongs: heardMap.size,
@@ -113,6 +150,56 @@ export function computeRecap(schedules: RecapSchedule[], state: RecapState): Rec
     byType,
     rareCount: attended.filter(s => rarityOf(s) === 'rare').length,
     platinumCount: attended.filter(s => rarityOf(s) === 'platinum').length,
+  };
+}
+
+// ── 칭호 ─────────────────────────────────────────────────────
+// 위에서부터 차례로 검사해서 처음 맞는 게 대표 칭호, 나머지 맞는 것들은 뱃지(최대 3개)
+const CONCERT = /단독|콘서트/;
+const FESTIVAL = /페스티벌|페벌/;
+const BROADCAST = /방송|라디오/;
+
+interface TitleStats {
+  count: number;
+  attendRate: number;
+  overseas: number;
+  rare: number;
+  concertAttended: number;
+  concertTotal: number;
+  festival: number;
+  broadcast: number;
+  cities: number;
+}
+
+const TITLE_RULES: { title: RecapTitle; test: (t: TitleStats) => boolean; badge?: boolean }[] = [
+  { title: { emoji: '👑', name: '터치드 그 자체', desc: '올해 일정 대부분을 함께했어요' },
+    test: t => t.count >= 10 && t.attendRate >= 80 },
+  { title: { emoji: '✈️', name: '국경 없는 터치러', desc: '바다 건너까지 따라갔어요' },
+    test: t => t.overseas >= 1 },
+  { title: { emoji: '🎫', name: '단콘 개근러', desc: '단독 콘서트는 하나도 안 놓쳤어요' },
+    test: t => t.concertTotal >= 2 && t.concertAttended >= t.concertTotal },
+  { title: { emoji: '🎪', name: '페스티벌 헌터', desc: '잔디밭과 스탠딩의 주인' },
+    test: t => t.festival >= 5 || (t.festival >= 3 && t.festival / Math.max(1, t.count) >= 0.5) },
+  { title: { emoji: '💎', name: '레어 컬렉터', desc: '굵직한 무대는 다 챙겼어요' },
+    test: t => t.rare >= 3 },
+  { title: { emoji: '📺', name: '방청 마스터', desc: '방송국 앞 줄서기 장인' },
+    test: t => t.broadcast >= 3 },
+  { title: { emoji: '🗺️', name: '전국 투어러', desc: '여러 도시를 누볐어요' },
+    test: t => t.cities >= 5 },
+  { title: { emoji: '🔥', name: '열정 만렙', desc: '올해도 쉬지 않고 달렸어요' },
+    test: t => t.count >= 15 },
+  { title: { emoji: '🌱', name: '새싹 터치러', desc: '내년이 더 기대되는 한 해' },
+    test: t => t.count >= 1 && t.count <= 3, badge: false },
+  { title: { emoji: '🎵', name: '꾸준한 터치러', desc: '함께한 순간들이 쌓인 한 해' },
+    test: () => true, badge: false },
+];
+
+function pickTitles(t: TitleStats): { title: RecapTitle; badges: RecapTitle[] } {
+  const matched = TITLE_RULES.filter(r => r.test(t));
+  const [main, ...rest] = matched;
+  return {
+    title: main.title,
+    badges: rest.filter(r => r.badge !== false).slice(0, 3).map(r => r.title),
   };
 }
 

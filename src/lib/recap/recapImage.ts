@@ -138,19 +138,23 @@ function drawShine(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.fillRect(x, y, w, h);
 }
 
+const STARS: Record<Rarity, number> = { normal: 1, rare: 2, platinum: 3 };
+
+// 트레이딩 카드: 테두리 → 포스터 창 → 아래 이름판(제목 · 날짜/장소 · 카드 번호 · 등급 별)
 export function drawPhotoCard(
   ctx: CanvasRenderingContext2D,
   s: RecapSchedule,
   poster: HTMLImageElement | null,
   x: number, y: number, w: number,
+  info: { no: number; total: number; year: number } = { no: 1, total: 1, year: new Date().getFullYear() },
 ) {
   const h = w / CARD_RATIO;
   const rarity = rarityOf(s);
   const color = typeColor(s.typeName);
   const r = w * 0.06;
-  const t = Math.max(4, w * 0.04); // 테두리 두께
+  const t = Math.max(5, w * 0.045); // 바깥 테두리 두께
 
-  // 그림자 + 테두리
+  // 그림자 + 바깥 테두리
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.55)';
   ctx.shadowBlur = w * 0.08;
@@ -160,109 +164,117 @@ export function drawPhotoCard(
   ctx.fill();
   ctx.restore();
 
-  // 안쪽 사진 영역
-  const ix = x + t, iy = y + t, iw = w - t * 2, ih = h - t * 2, ir = Math.max(2, r - t * 0.6);
+  // 카드 몸체 (어두운 판)
+  const bx = x + t, by = y + t, bw = w - t * 2, bh = h - t * 2, br = Math.max(2, r - t * 0.6);
   ctx.save();
-  roundRectPath(ctx, ix, iy, iw, ih, ir);
+  roundRectPath(ctx, bx, by, bw, bh, br);
   ctx.clip();
+  const body = ctx.createLinearGradient(bx, by, bx, by + bh);
+  body.addColorStop(0, '#1d1d1f');
+  body.addColorStop(1, '#0f0f10');
+  ctx.fillStyle = body;
+  ctx.fillRect(bx, by, bw, bh);
 
+  // 포스터 창
+  const m = bw * 0.05;
+  const wx = bx + m, wy = by + m, ww = bw - m * 2, wh = bh * 0.66;
+  const wr = Math.max(2, bw * 0.03);
+  ctx.save();
+  roundRectPath(ctx, wx, wy, ww, wh, wr);
+  ctx.clip();
   if (poster) {
     const sr = poster.width / poster.height;
-    const tr = iw / ih;
+    const tr = ww / wh;
     let sx = 0, sy = 0, sw = poster.width, sh = poster.height;
     if (sr > tr) { sw = poster.height * tr; sx = (poster.width - sw) / 2; }
-    else { sh = poster.width / tr; sy = (poster.height - sh) * 0.3; }
-    ctx.drawImage(poster, sx, sy, sw, sh, ix, iy, iw, ih);
+    else { sh = poster.width / tr; sy = (poster.height - sh) * 0.25; }
+    ctx.drawImage(poster, sx, sy, sw, sh, wx, wy, ww, wh);
   } else {
-    const g = ctx.createLinearGradient(ix, iy, ix + iw, iy + ih);
-    g.addColorStop(0, '#242424');
-    g.addColorStop(1, '#121212');
+    const g = ctx.createLinearGradient(wx, wy, wx + ww, wy + wh);
+    g.addColorStop(0, '#2a2a2a');
+    g.addColorStop(1, '#151515');
     ctx.fillStyle = g;
-    ctx.fillRect(ix, iy, iw, ih);
+    ctx.fillRect(wx, wy, ww, wh);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `${Math.round(iw * 0.28)}px sans-serif`;
+    ctx.font = `${Math.round(ww * 0.3)}px sans-serif`;
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.fillText(s.typeIcon ?? '🎵', ix + iw / 2, iy + ih * 0.36);
+    ctx.fillText(s.typeIcon ?? '🎵', wx + ww / 2, wy + wh / 2);
   }
-
-  // 하단 어둡게 (글자 가독성)
-  const og = ctx.createLinearGradient(0, iy + ih * 0.5, 0, iy + ih);
-  og.addColorStop(0, 'rgba(0,0,0,0)');
-  og.addColorStop(0.55, 'rgba(0,0,0,0.7)');
-  og.addColorStop(1, 'rgba(0,0,0,0.92)');
-  ctx.fillStyle = og;
-  ctx.fillRect(ix, iy + ih * 0.5, iw, ih * 0.5);
-
-  // 등급별 광택
+  // 등급별 홀로/광택 (포스터 창)
   if (rarity === 'platinum') {
     ctx.globalCompositeOperation = 'overlay';
-    const ir2 = ctx.createLinearGradient(ix, iy + ih, ix + iw, iy);
-    ir2.addColorStop(0, 'rgba(120,200,255,0.35)');
-    ir2.addColorStop(0.5, 'rgba(255,170,230,0.3)');
-    ir2.addColorStop(1, 'rgba(180,255,220,0.35)');
-    ctx.fillStyle = ir2;
-    ctx.fillRect(ix, iy, iw, ih);
+    const holo = ctx.createLinearGradient(wx, wy + wh, wx + ww, wy);
+    holo.addColorStop(0, 'rgba(120,200,255,0.45)');
+    holo.addColorStop(0.35, 'rgba(255,170,230,0.4)');
+    holo.addColorStop(0.65, 'rgba(255,240,150,0.35)');
+    holo.addColorStop(1, 'rgba(180,255,220,0.45)');
+    ctx.fillStyle = holo;
+    ctx.fillRect(wx, wy, ww, wh);
     ctx.globalCompositeOperation = 'source-over';
-    drawShine(ctx, ix, iy, iw, ih, 0.28);
+    drawShine(ctx, wx, wy, ww, wh, 0.3);
   } else if (rarity === 'rare') {
-    drawShine(ctx, ix, iy, iw, ih, 0.16);
+    drawShine(ctx, wx, wy, ww, wh, 0.2);
+  } else {
+    drawShine(ctx, wx, wy, ww, wh, 0.07);
   }
+  ctx.restore();
+  // 창 테두리
+  ctx.strokeStyle = rarity === 'normal' ? color : 'rgba(255,255,255,0.55)';
+  ctx.globalAlpha = rarity === 'normal' ? 0.85 : 1;
+  ctx.lineWidth = Math.max(1, bw * 0.008);
+  roundRectPath(ctx, wx, wy, ww, wh, wr);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
 
-  // 텍스트
-  const pad = iw * 0.075;
-  const titleFs = Math.max(13, Math.round(iw * 0.088));
-  const metaFs = Math.max(11, Math.round(iw * 0.058));
-  ctx.textBaseline = 'alphabetic';
+  // 이름판
+  const pad = m;
+  const plateTop = wy + wh + m * 0.9;
+  const titleFs = Math.max(12, Math.round(bw * 0.078));
+  const metaFs = Math.max(9, Math.round(bw * 0.052));
+  const smallFs = Math.max(8, Math.round(bw * 0.046));
+  const textW = bw - pad * 2;
+
+  ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
+  ctx.font = `700 ${titleFs}px ${KR}`;
+  ctx.fillStyle = '#ffffff';
+  const lines = wrap2(ctx, s.title, textW);
+  const lineH = titleFs * 1.18;
+  lines.forEach((line, i) => ctx.fillText(line, bx + pad, plateTop + i * lineH));
 
   ctx.font = `500 ${metaFs}px ${KR}`;
-  const meta = ellipsize(ctx, `${formatDot(s.date)} · ${s.venue}`, iw - pad * 2);
-  const metaY = iy + ih - pad;
-  ctx.fillStyle = 'rgba(255,255,255,0.7)';
-  ctx.fillText(meta, ix + pad, metaY);
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  const metaY = plateTop + lines.length * lineH + titleFs * 0.2;
+  ctx.fillText(ellipsize(ctx, `${formatDot(s.date)} · ${s.venue}`, textW), bx + pad, metaY);
 
-  ctx.font = `700 ${titleFs}px ${KR}`;
-  const lines = wrap2(ctx, s.title, iw - pad * 2);
-  ctx.fillStyle = '#ffffff';
-  const lineH = titleFs * 1.22;
-  lines.forEach((line, i) => {
-    ctx.fillText(line, ix + pad, metaY - metaFs * 0.9 - (lines.length - 1 - i) * lineH - titleFs * 0.25);
-  });
+  // 맨 아래 줄: 카드 번호 / 등급 별
+  const footY = by + bh - pad - smallFs;
+  ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(bx + pad, footY - smallFs * 0.6);
+  ctx.lineTo(bx + bw - pad, footY - smallFs * 0.6);
+  ctx.stroke();
 
-  // 좌상단: 종류 칩
-  const chipFs = Math.max(10, Math.round(iw * 0.055));
-  ctx.font = `700 ${chipFs}px ${KR}`;
-  const chipText = s.typeName ?? '기타';
-  const chipW = ctx.measureText(chipText).width + chipFs * 1.2;
-  const chipH = chipFs * 1.75;
-  const cx = ix + pad * 0.8, cy = iy + pad * 0.8;
-  roundRectPath(ctx, cx, cy, chipW, chipH, chipH / 2);
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(chipText, cx + chipFs * 0.6, cy + chipH / 2 + 0.5);
+  ctx.font = `500 ${smallFs}px ${MONO}`;
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.fillText(`No.${String(info.no).padStart(2, '0')}/${info.total}`, bx + pad, footY);
 
-  // 우상단: 등급 표시
-  if (rarity !== 'normal') {
-    const label = rarity === 'platinum' ? 'PLATINUM' : 'RARE';
-    ctx.font = `800 ${chipFs}px ${MONT}`;
-    const lw = ctx.measureText(label).width + chipFs * 1.2;
-    const lx = ix + iw - pad * 0.8 - lw;
-    roundRectPath(ctx, lx, cy, lw, chipH, chipH / 2);
-    ctx.fillStyle = frameFill(ctx, rarity, color, lx, cy, lw, chipH);
-    ctx.fill();
-    ctx.fillStyle = rarity === 'platinum' ? '#2b2f36' : '#3a2600';
-    ctx.textAlign = 'left';
-    ctx.fillText(label, lx + chipFs * 0.6, cy + chipH / 2 + 0.5);
-  }
+  const starColor = rarity === 'platinum' ? '#cfe3ff' : rarity === 'rare' ? '#f5c84c' : color;
+  ctx.textAlign = 'right';
+  ctx.font = `700 ${smallFs * 1.15}px sans-serif`;
+  ctx.fillStyle = starColor;
+  ctx.fillText('★'.repeat(STARS[rarity]), bx + bw - pad, footY - smallFs * 0.12);
+
+  // 몸체 전체 은은한 광택 (레어 이상)
+  if (rarity !== 'normal') drawShine(ctx, bx, by, bw, bh, rarity === 'platinum' ? 0.1 : 0.06);
   ctx.restore();
 
   // 테두리 안쪽 하이라이트
   ctx.strokeStyle = 'rgba(255,255,255,0.18)';
   ctx.lineWidth = 1;
-  roundRectPath(ctx, ix, iy, iw, ih, ir);
+  roundRectPath(ctx, bx, by, bw, bh, br);
   ctx.stroke();
 }
 
@@ -371,7 +383,9 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
 
       const item = page.items[i];
       if (item) {
-        drawPhotoCard(ctx, item, posters[page.start + i], px + pocketPad, py + pocketPad, cardW);
+        drawPhotoCard(ctx, item, posters[page.start + i], px + pocketPad, py + pocketPad, cardW, {
+          no: page.start + i + 1, total: cards.length, year: opts.year,
+        });
       }
 
       // 비닐 반사광
@@ -458,20 +472,13 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
   y += 118;
   divider(y);
 
-  // 본문(숫자 요약 + 공연 종류)을 헤더~푸터 사이 세로 가운데에 배치
-  const legendRowsPre = Math.max(1, Math.ceil(Math.min(6, result.byType.length) / 2));
-  const bodyH = 178 + 36 + 46 + 18 + 24 + legendRowsPre * 40 + 8 + (result.platinumCount || result.rareCount ? 36 : 0);
-  const bodyBottom = pY + pH - 120;
-  y += Math.max(0, (bodyBottom - y - bodyH) / 2);
-
   // 숫자 요약
-  y += 40;
+  y += 32;
   const stats: { label: string; value: string; unit: string }[] = [
-    { label: '다녀온 공연', value: String(result.attendedCount), unit: '회' },
-    { label: '들은 라이브', value: String(result.totalHeard), unit: '곡' },
+    { label: '함께한 스케쥴', value: String(result.attendedCount), unit: '개' },
+    { label: '출석률', value: String(result.attendRate), unit: '%' },
   ];
   if (opts.showMoney) stats.push({ label: '공연비', value: result.totalSpent.toLocaleString('ko-KR'), unit: '원' });
-  else stats.push({ label: '들은 곡 종류', value: String(result.uniqueSongs), unit: '곡' });
 
   const colW = innerW / stats.length;
   stats.forEach((s, i) => {
@@ -482,9 +489,9 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
     ctx.fillText(s.label, x, y);
     ctx.font = `500 26px ${KR}`;
     const unitW = ctx.measureText(s.unit).width;
-    const size = fitFont(ctx, s.value, sz => `800 ${sz}px ${MONT}`, colW - unitW - 36, 72, 36);
+    const size = fitFont(ctx, s.value, sz => `800 ${sz}px ${MONT}`, colW - unitW - 36, 68, 36);
     ctx.fillStyle = '#ffffff';
-    const valueY = y + 40 + (72 - size) * 0.8;
+    const valueY = y + 38 + (68 - size) * 0.8;
     ctx.fillText(s.value, x, valueY);
     const vw = ctx.measureText(s.value).width;
     ctx.font = `500 26px ${KR}`;
@@ -492,13 +499,123 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
     ctx.fillText(s.unit, x + vw + 6, valueY + size - 30);
   });
 
-  y += 138;
+  y += 140;
+
+  // 칭호 카드
+  {
+    const boxH = result.badges.length ? 176 : 136;
+    const boxR = 20;
+    roundRectPath(ctx, left, y, innerW, boxH, boxR);
+    const tg = ctx.createLinearGradient(left, y, left + innerW, y + boxH);
+    tg.addColorStop(0, 'rgba(230,45,45,0.16)');
+    tg.addColorStop(1, 'rgba(230,45,45,0.03)');
+    ctx.fillStyle = tg;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(230,45,45,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    const ex = left + 36;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `64px sans-serif`;
+    ctx.fillText(result.title.emoji, ex, y + 68);
+    ctx.textBaseline = 'top';
+
+    const tx = ex + 96;
+    ctx.font = `600 20px ${KR}`;
+    ctx.fillStyle = 'rgba(240,90,90,0.9)';
+    ctx.fillText(`${opts.year} 나의 칭호`, tx, y + 26);
+    ctx.font = `800 44px ${KR}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(ellipsize(ctx, result.title.name, innerW - (tx - left) - 32), tx, y + 54);
+    ctx.font = `500 22px ${KR}`;
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillText(ellipsize(ctx, result.title.desc, innerW - (tx - left) - 32), tx, y + 104);
+
+    if (result.badges.length) {
+      let cx = tx;
+      const cy = y + 132;
+      ctx.font = `600 20px ${KR}`;
+      result.badges.forEach(b => {
+        const label = `${b.emoji} ${b.name}`;
+        const cw = ctx.measureText(label).width + 28;
+        if (cx + cw > left + innerW - 24) return;
+        roundRectPath(ctx, cx, cy, cw, 32, 16);
+        ctx.fillStyle = 'rgba(255,255,255,0.07)';
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, cx + 14, cy + 17);
+        ctx.textBaseline = 'top';
+        cx += cw + 10;
+      });
+    }
+    y += boxH + 30;
+  }
+  divider(y);
+
+  // 월별 그래프
+  y += 30;
+  sectionLabel('월별 공연', y);
+  const maxMonth = Math.max(...result.byMonth);
+  if (maxMonth > 0) {
+    const busiest = result.byMonth.indexOf(maxMonth) + 1;
+    ctx.textAlign = 'right';
+    ctx.font = `500 22px ${KR}`;
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillText(`가장 바빴던 달  `, right - ctx.measureText(`${busiest}월 · ${maxMonth}회`).width - 4, y + 1);
+    ctx.font = `700 22px ${KR}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(`${busiest}월 · ${maxMonth}회`, right, y + 1);
+  }
+  y += 48;
+  {
+    const chartH = result.badges.length ? 220 : 260;
+    const slot = innerW / 12;
+    const barW = Math.min(44, slot * 0.58);
+    // 가이드 선
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(left, y + chartH + 0.5); ctx.lineTo(right, y + chartH + 0.5); ctx.stroke();
+    result.byMonth.forEach((n, i) => {
+      const cx = left + slot * i + slot / 2;
+      const isMax = n > 0 && n === maxMonth;
+      const bh = n > 0 ? Math.max(14, (n / Math.max(1, maxMonth)) * (chartH - 30)) : 5;
+      const bx0 = cx - barW / 2, by0 = y + chartH - bh;
+      roundRectPath(ctx, bx0, by0, barW, bh, Math.min(barW / 2, 10));
+      if (n === 0) ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      else if (isMax) {
+        const g = ctx.createLinearGradient(0, by0, 0, by0 + bh);
+        g.addColorStop(0, '#ff5a5a');
+        g.addColorStop(1, '#b81f1f');
+        ctx.fillStyle = g;
+      } else {
+        const g = ctx.createLinearGradient(0, by0, 0, by0 + bh);
+        g.addColorStop(0, 'rgba(255,255,255,0.38)');
+        g.addColorStop(1, 'rgba(255,255,255,0.14)');
+        ctx.fillStyle = g;
+      }
+      ctx.fill();
+      if (n > 0) {
+        ctx.textAlign = 'center';
+        ctx.font = `700 20px ${MONO}`;
+        ctx.fillStyle = isMax ? '#ff6b6b' : 'rgba(255,255,255,0.6)';
+        ctx.fillText(String(n), cx, by0 - 26);
+      }
+      ctx.textAlign = 'center';
+      ctx.font = `500 19px ${MONO}`;
+      ctx.fillStyle = isMax ? '#ffffff' : 'rgba(255,255,255,0.38)';
+      ctx.fillText(String(i + 1), cx, y + chartH + 12);
+    });
+    y += chartH + 50;
+  }
   divider(y);
 
   // 공연 종류
-  y += 36;
+  y += 30;
   sectionLabel('공연 종류', y);
-  y += 46;
+  y += 44;
   const total = Math.max(1, result.attendedCount);
   const barH = 18;
   let bx = left;
@@ -514,41 +631,30 @@ export async function renderStatsImage(result: RecapResult, opts: { year: number
     bx += w;
   });
   ctx.restore();
-  y += barH + 24;
+  y += barH + 22;
 
-  // 범례 (2열)
-  const legendCols = 2;
+  // 범례 (3열)
+  const legendCols = 3;
   const legendW = innerW / legendCols;
   result.byType.slice(0, 6).forEach((t, i) => {
     const lx = left + (i % legendCols) * legendW;
-    const ly = y + Math.floor(i / legendCols) * 40;
+    const ly = y + Math.floor(i / legendCols) * 38;
     ctx.beginPath();
-    ctx.arc(lx + 8, ly + 14, 7, 0, Math.PI * 2);
+    ctx.arc(lx + 8, ly + 13, 7, 0, Math.PI * 2);
     ctx.fillStyle = typeColor(t.typeName);
     ctx.fill();
     ctx.textAlign = 'left';
-    ctx.font = `500 26px ${KR}`;
+    ctx.font = `500 23px ${KR}`;
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    ctx.fillText(t.typeName, lx + 26, ly);
+    ctx.fillText(ellipsize(ctx, t.typeName, legendW - 90), lx + 24, ly);
     ctx.textAlign = 'right';
-    ctx.font = `500 24px ${MONO}`;
+    ctx.font = `500 22px ${MONO}`;
     ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    ctx.fillText(`${t.count}`, lx + legendW - 40, ly + 2);
+    ctx.fillText(`${t.count}`, lx + legendW - 28, ly + 2);
   });
   const legendRows = Math.max(1, Math.ceil(Math.min(6, result.byType.length) / legendCols));
-  y += legendRows * 40 + 8;
+  y += legendRows * 38 + 6;
 
-  // 등급 요약
-  if (result.platinumCount || result.rareCount) {
-    ctx.textAlign = 'left';
-    ctx.font = `500 22px ${KR}`;
-    ctx.fillStyle = 'rgba(255,255,255,0.4)';
-    const parts = [];
-    if (result.platinumCount) parts.push(`플래티넘 ${result.platinumCount}장`);
-    if (result.rareCount) parts.push(`레어 ${result.rareCount}장`);
-    ctx.fillText(`포토카드 ${parts.join(' · ')}`, left, y);
-    y += 36;
-  }
 
   drawFooter(ctx, opts.year, pY + pH - 26);
   return canvas.toDataURL('image/png');
