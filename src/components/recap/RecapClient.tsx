@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Loader, Download, RotateCcw, Lock, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { Check, Loader, Download, RotateCcw, Lock, ChevronLeft, ChevronRight, Sparkles, Share2, Copy, ExternalLink } from 'lucide-react';
 import PackOpening from '@/components/recap/PackOpening';
 import {
   computeRecap, typeColor, formatMdWeekday, formatWon,
@@ -43,6 +43,54 @@ function saveState(year: number, state: RecapState) {
   }
 }
 
+// ── 공유 ─────────────────────────────────────────────────────
+const hashtags = (year: number) => `#TOUCHED_${year}`;
+
+function isMobileDevice() {
+  const ua = navigator.userAgent;
+  return /Android|iPhone|iPad|iPod/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
+}
+
+// X·카카오톡·인스타 등 앱 안 브라우저: 사진 저장이 잘 안 되고, 체크 기록도 그 브라우저에만 남는다
+function detectInApp(): 'android' | 'ios' | null {
+  const ua = navigator.userAgent;
+  if (!/Twitter|FBAN|FBAV|Instagram|KAKAOTALK|Line\/|NAVER\(inapp|DaumApps|everytimeApp|; wv\)/i.test(ua)) return null;
+  return /Android/i.test(ua) ? 'android' : 'ios';
+}
+
+function InAppNotice() {
+  const [env, setEnv] = useState<'android' | 'ios' | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { setEnv(detectInApp()); }, []);
+  if (!env) return null;
+  const href = window.location.href;
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(href); setCopied(true); setTimeout(() => setCopied(false), 1800); }
+    catch { window.prompt('주소를 복사해 주세요', href); }
+  };
+  return (
+    <div className="rounded-xl px-4 py-3 border space-y-2" style={{ background: 'rgba(230,45,45,0.07)', borderColor: 'rgba(230,45,45,0.3)' }}>
+      <p className="text-sm font-semibold text-white/90">{env === 'android' ? '크롬' : '사파리'}에서 열면 저장·공유가 더 잘 돼요</p>
+      <p className="text-[11px] text-white/50 leading-relaxed">
+        앱 안 브라우저에서는 이미지 저장이 안 될 수 있고, 체크한 기록도 이 화면에만 남아요.
+        {env === 'ios' && ' 오른쪽 아래(또는 위) 메뉴에서 "Safari로 열기"를 눌러 주세요.'}
+      </p>
+      <div className="flex gap-2">
+        {env === 'android' && (
+          <a
+            href={`intent://${window.location.host}${window.location.pathname}${window.location.search}#Intent;scheme=https;package=com.android.chrome;end`}
+            className="btn-primary text-xs px-3 py-1.5 flex items-center gap-1"
+          >
+            <ExternalLink className="w-3.5 h-3.5" /> 크롬으로 열기
+          </a>
+        )}
+        <button type="button" onClick={copy} className="btn-secondary text-xs px-3 py-1.5 flex items-center gap-1">
+          {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />} {copied ? '복사됨' : '주소 복사'}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function RecapClient({ year, schedules }: { year: number; schedules: RecapSchedule[] }) {
   const [state, setState] = useState<RecapState>(EMPTY_RECAP_STATE);
@@ -84,6 +132,8 @@ export default function RecapClient({ year, schedules }: { year: number; schedul
           <Lock className="w-3 h-3" /> 입력한 내용은 이 기기 브라우저에만 저장되고 서버로 전송되지 않아요.
         </p>
       </div>
+
+      <InAppNotice />
 
       {/* 공연비 기록 여부 */}
       <label
@@ -366,6 +416,63 @@ function ResultStep({ year, result, showMoney }: { year: number; result: RecapRe
     images.forEach((img, i) => setTimeout(() => download(img.url, img.name), i * 300));
   };
 
+  // 공유 문구 (X 글쓰기 창에 미리 채움)
+  const shareText = useMemo(() => {
+    const url = typeof window === 'undefined' ? '' : `${window.location.origin}/recap/${year}`;
+    return [
+      `${year} 터치드 연말 결산 🎴`,
+      `모은 카드 ${result.attendedCount}장 · 도감 완성도 ${result.attendRate}%`,
+      `칭호 「${result.title.name}」`,
+      '',
+      hashtags(year),
+      url,
+    ].join('\n');
+  }, [year, result]);
+
+  // 공유 창은 버튼을 누른 그 순간에 열어야 해서, 이미지 파일을 미리 만들어 둔다
+  const [shareFiles, setShareFiles] = useState<File[] | null>(null);
+  useEffect(() => {
+    setShareFiles(null);
+    if (generating || images.length === 0) return;
+    let cancelled = false;
+    Promise.all(images.map(async img => new File([await (await fetch(img.url)).blob()], img.name, { type: 'image/png' })))
+      .then(files => { if (!cancelled) setShareFiles(files); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [images, generating]);
+
+  const [shareNotice, setShareNotice] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const copyText = async () => {
+    try {
+      await navigator.clipboard.writeText(shareText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      window.prompt('아래 문구를 복사해 주세요', shareText);
+    }
+  };
+
+  const shareToX = async () => {
+    setShareNotice(null);
+    // 앱이 사진만 받고 글을 빼먹는 경우를 대비해 문구도 복사해 둔다
+    navigator.clipboard?.writeText(shareText).catch(() => {});
+    if (isMobileDevice() && shareFiles && navigator.canShare?.({ files: shareFiles })) {
+      try {
+        await navigator.share({ files: shareFiles, text: shareText });
+        setShareNotice('글이 비어 있으면 붙여넣기 해 주세요. 공유 문구를 복사해 뒀어요.');
+        return;
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return;
+      }
+    }
+    // PC 등 공유 창이 없는 곳: 문구가 채워진 X 글쓰기 창 + 이미지 저장
+    window.open(`https://x.com/intent/post?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener');
+    downloadAll();
+    setShareNotice('이미지를 저장했어요. 열린 X 글쓰기 창에 저장한 사진을 첨부해 주세요.');
+  };
+
   if (result.attendedCount === 0) {
     return <p className="text-sm text-white/40 text-center py-16">1단계에서 함께한 스케줄을 먼저 체크해 주세요.</p>;
   }
@@ -482,14 +589,38 @@ function ResultStep({ year, result, showMoney }: { year: number; result: RecapRe
       )}
 
       {images.length > 0 && (
-        <button
-          type="button"
-          onClick={downloadAll}
-          disabled={generating}
-          className="btn-primary w-full flex items-center justify-center gap-2 text-sm disabled:opacity-40"
-        >
-          <Download className="w-4 h-4" /> 전체 저장 ({images.length}장)
-        </button>
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={shareToX}
+            disabled={generating}
+            className="btn-primary w-full flex items-center justify-center gap-2 text-sm disabled:opacity-40"
+          >
+            <Share2 className="w-4 h-4" /> X에 올리기 ({images.length}장)
+          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={downloadAll}
+              disabled={generating}
+              className="btn-secondary w-full flex items-center justify-center gap-1.5 text-sm disabled:opacity-40"
+            >
+              <Download className="w-4 h-4" /> 전체 저장
+            </button>
+            <button
+              type="button"
+              onClick={copyText}
+              className="btn-secondary w-full flex items-center justify-center gap-1.5 text-sm"
+            >
+              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />} {copied ? '복사됨' : '문구 복사'}
+            </button>
+          </div>
+          {shareNotice && <p className="text-[11px] text-white/60 text-center">{shareNotice}</p>}
+          <div className="rounded-xl px-4 py-3 border border-white/[0.06]" style={{ background: 'rgba(255,255,255,0.03)' }}>
+            <p className="text-[11px] text-white/40 mb-1.5">공유 문구</p>
+            <p className="text-[12px] text-white/75 whitespace-pre-wrap leading-relaxed break-all">{shareText}</p>
+          </div>
+        </div>
       )}
       <p className="text-[11px] text-white/30 text-center">모바일에서는 이미지를 길게 눌러 저장할 수도 있어요.</p>
     </div>
