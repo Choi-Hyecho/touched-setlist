@@ -238,7 +238,7 @@ const TITLE_RULES: { title: RecapTitle | ((t: TitleStats) => RecapTitle); test: 
     test: t => t.attendRate >= 80 && t.attendRate < 95 },
   { title: { emoji: '✈️', name: '국경 없는 터치드 사랑', desc: '국경도 우리 사랑을 막을 순 없어요' },
     test: t => t.overseas >= 2 },
-  { title: { emoji: '🌙', name: '극야와 친해지는 중', desc: '극야 무대를 라이브로 다 들었어요' },
+  { title: { emoji: '🌙', name: '극야와 친해지는 중', desc: '극야 앨범의 대부분을 라이브로 들었어요' },
     test: t => t.newAlbumComplete },
   { title: { emoji: '🎫', name: '단콘 개근러', desc: '단콘을 하나도 놓치지 않았어요' },
     test: t => t.concertTotal >= 2 && t.concertAttended >= t.concertTotal },
