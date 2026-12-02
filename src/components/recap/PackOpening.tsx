@@ -53,7 +53,7 @@ export default function PackOpening({
   const [idx, setIdx] = useState(-1);
   useEffect(() => {
     if (debugIdx === undefined || !cards.length) return;
-    setPhase('reveal');
+    setPhase(debugIdx >= cards.length ? 'finale' : 'reveal');
     setIdx(Math.min(debugIdx, cards.length - 1));
   }, [debugIdx, cards.length]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -101,8 +101,7 @@ export default function PackOpening({
   };
 
   const current = idx >= 0 ? cards[idx] : null;
-  const pile = idx > 0 ? cards.slice(Math.max(0, idx - 6), idx) : [];
-  const finaleCards = cards.slice(-7);
+  const pile = idx > 0 ? cards.slice(Math.max(0, idx - 3), idx) : [];
 
   // 사이트 레이아웃(transform 등) 영향을 받지 않도록 body에 바로 띄운다
   if (typeof document === 'undefined') return null;
@@ -114,6 +113,7 @@ export default function PackOpening({
         건너뛰기
       </button>
 
+      {phase !== 'finale' && (
       <div className="po-stage" onClick={onStageTap}>
         {/* 카드팩 */}
         {(phase === 'packing' || phase === 'ready' || phase === 'opening') && (
@@ -121,23 +121,23 @@ export default function PackOpening({
             <div className="po-pack-top" />
             <div className="po-pack-body">
               <div className="po-pack-inner">
-                <div className="po-pack-kicker">PHOTOCARD PACK</div>
                 <div className="po-pack-logo">RECAP<span>.</span></div>
                 <div className="po-pack-sub">TOUCHED <b>{year}</b></div>
                 <div className="po-pack-count">{total} CARDS</div>
               </div>
               <div className="po-pack-sheen" />
             </div>
-            {phase === 'opening' && <div className="po-open-glow" />}
+            {phase === 'opening' && <div className="po-rise" />}
           </div>
         )}
 
         {/* 한 장씩 */}
         {phase === 'reveal' && (
           <>
+            {/* 이미 나온 카드: 뒤에 불투명하게 차곡차곡 (살짝 어긋나게) */}
             {pile.map((c, j) => {
               const k = pile.length - j; // 1 = 바로 직전 카드
-              const side = j % 2 ? 1 : -1;
+              const side = (c.id.charCodeAt(c.id.length - 1) % 2) ? 1 : -1;
               return (
                 <img
                   key={c.id}
@@ -145,8 +145,8 @@ export default function PackOpening({
                   alt=""
                   className="po-pile"
                   style={{
-                    transform: `translate(${side * (10 + k * 7)}px, ${k * 6}px) rotate(${side * (4 + k * 3)}deg) scale(${1 - k * 0.04})`,
-                    opacity: Math.max(0.25, 1 - k * 0.14),
+                    transform: `translate(${side * k * 3}px, ${k * 4}px) rotate(${side * (1.5 + k)}deg)`,
+                    filter: `brightness(${1 - k * 0.12})`,
                     zIndex: 10 - k,
                   }}
                 />
@@ -176,29 +176,24 @@ export default function PackOpening({
           </>
         )}
 
-        {/* 획득 */}
-        {phase === 'finale' && (
-          <div className="po-finale">
-            {finaleCards.map((c, i) => {
-              const mid = (finaleCards.length - 1) / 2;
-              const o = i - mid;
-              return (
-                <img
-                  key={c.id}
-                  src={c.url}
-                  alt=""
-                  className="po-fan"
-                  style={{
-                    transform: `translateX(${o * 34}px) translateY(${Math.abs(o) * 7}px) rotate(${o * 7}deg)`,
-                    zIndex: 10 + i,
-                    animationDelay: `${i * 55}ms`,
-                  }}
-                />
-              );
-            })}
-          </div>
-        )}
       </div>
+      )}
+
+      {/* 획득: 나온 카드를 손으로 옆으로 넘겨보기 */}
+      {phase === 'finale' && (
+        <div className="po-strip" aria-label="획득한 카드">
+          {cards.map((c, i) => (
+            <img
+              key={c.id}
+              src={c.url}
+              alt=""
+              className="po-strip-card"
+              style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}
+              draggable={false}
+            />
+          ))}
+        </div>
+      )}
 
       {/* 아래 문구 */}
       <div className="po-caption">
@@ -213,14 +208,12 @@ export default function PackOpening({
         )}
         {phase === 'finale' && (
           <>
-            <p className="po-got"><b>{total}</b>장 획득!</p>
-            <button type="button" className="po-done" onClick={onDone}>결과 보기</button>
+            <p className="po-got"><b>{total}</b>장 획득!</p>            <button type="button" className="po-done" onClick={onDone}>결과 보기</button>
           </>
         )}
       </div>
 
       {phase === 'reveal' && current?.rarity === 'platinum' && <div key={`f${idx}`} className="po-flash" />}
-      {phase === 'opening' && <div className="po-flash po-flash-soft" />}
     </div>,
     document.body,
   );
@@ -237,10 +230,10 @@ const CSS = `
 .po-pack{position:absolute;inset:4% 6%;display:flex;flex-direction:column;filter:drop-shadow(0 24px 40px rgba(0,0,0,.6))}
 .po-pack-top,.po-pack-body{background:linear-gradient(125deg,#e9edf2 0%,#9aa3ad 18%,#f7f9ff 34%,#c7b8e6 50%,#a9d6e5 66%,#eef1f5 82%,#9aa3ad 100%);background-size:100% 100%}
 .po-pack-top{height:13%;border-radius:10px 10px 0 0;clip-path:polygon(0 0,100% 0,100% 80%,95% 100%,90% 80%,85% 100%,80% 80%,75% 100%,70% 80%,65% 100%,60% 80%,55% 100%,50% 80%,45% 100%,40% 80%,35% 100%,30% 80%,25% 100%,20% 80%,15% 100%,10% 80%,5% 100%,0 80%)}
-.po-pack-body{position:relative;flex:1;margin-top:-1px;border-radius:0 0 12px 12px;overflow:hidden}
+.po-pack-top{position:relative;z-index:3}
+.po-pack-body{position:relative;z-index:2;flex:1;margin-top:-1px;border-radius:0 0 12px 12px;overflow:hidden}
 .po-pack-inner{position:absolute;inset:7% 8%;border-radius:10px;background:linear-gradient(160deg,#1a1a1c,#0b0b0c);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
   box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
-.po-pack-kicker{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.2em;color:rgba(255,255,255,.45)}
 .po-pack-logo{font:800 42px Montserrat,sans-serif;color:#fff;line-height:1}
 .po-pack-logo span{color:#E62D2D}
 .po-pack-sub{font:800 15px Montserrat,sans-serif;color:rgba(255,255,255,.9);letter-spacing:.06em}
@@ -251,12 +244,12 @@ const CSS = `
 .po-pack-ready{animation:po-bounce 1.1s ease-in-out infinite}
 .po-pack-opening .po-pack-top{animation:po-tear .5s cubic-bezier(.3,.7,.4,1) forwards}
 .po-pack-opening .po-pack-body{animation:po-drop .6s .35s ease-in forwards}
-.po-open-glow{position:absolute;left:10%;right:10%;top:8%;height:30%;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.95),rgba(255,220,150,.4) 40%,transparent 70%);animation:po-glow .9s ease-out forwards}
+.po-rise{position:absolute;left:12%;right:12%;top:10%;height:72%;z-index:1;border-radius:12px;background:linear-gradient(135deg,#dcdce1,#bfbfc6);box-shadow:inset 0 0 0 6px #cfcfd4,inset 0 0 0 8px rgba(70,70,78,.9),0 10px 24px rgba(0,0,0,.5);animation:po-rise .75s .2s cubic-bezier(.2,.8,.3,1) both}
 
 /* 카드 */
 .po-card{position:absolute;inset:0;z-index:20;animation:po-pop .32s cubic-bezier(.2,.9,.3,1.25) both}
 .po-card-img{position:relative;width:100%;height:100%;object-fit:contain;z-index:2}
-.po-card-rare,.po-card-platinum{animation:po-pop .6s .38s cubic-bezier(.2,.9,.3,1.3) both}
+.po-card-rare,.po-card-platinum{animation:po-pop-special .6s .38s cubic-bezier(.2,.9,.3,1.3) both}
 .po-card-rare .po-card-img{animation:po-glow-gold 1.4s .38s ease-out both}
 .po-card-platinum .po-card-img{animation:po-glow-plat 2s .38s ease-out both}
 .po-card-sweep{position:absolute;inset:5%;z-index:3;border-radius:14px;overflow:hidden;pointer-events:none;
@@ -275,9 +268,11 @@ const CSS = `
 .po-star{background:none;box-shadow:none;width:auto;height:auto;color:var(--c);font-size:20px;line-height:1;text-shadow:0 0 12px var(--c)}
 .po-pile{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:transform .25s ease,opacity .25s ease}
 
-/* 마무리 */
-.po-finale{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
-.po-fan{position:absolute;width:78%;object-fit:contain;animation:po-fan-in .5s cubic-bezier(.2,.9,.3,1.2) both}
+/* 마무리: 가로로 넘기는 카드 줄 */
+.po-strip{width:100%;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+  padding:12px calc(50% - min(31vw,130px));box-sizing:border-box}
+.po-strip::-webkit-scrollbar{display:none}
+.po-strip-card{flex:0 0 min(62vw,260px);width:min(62vw,260px);height:auto;scroll-snap-align:center;user-select:none;animation:po-fan-in .5s cubic-bezier(.2,.9,.3,1.2) both}
 
 /* 문구 */
 .po-caption{min-height:74px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
@@ -301,9 +296,11 @@ const CSS = `
 @keyframes po-tear{to{transform:translate(40%,-260%) rotate(28deg);opacity:0}}
 @keyframes po-drop{0%{transform:translateY(0)}20%{transform:translateY(-4%)}100%{transform:translateY(120%) rotate(-6deg);opacity:0}}
 @keyframes po-glow{0%{opacity:0;transform:scale(.4)}35%{opacity:1;transform:scale(1.3)}100%{opacity:0;transform:scale(2.2)}}
-@keyframes po-pop{0%{transform:translateY(55%) scale(.45) rotateY(75deg);opacity:0}65%{transform:translateY(-3%) scale(1.06) rotateY(-6deg);opacity:1}100%{transform:none;opacity:1}}
+@keyframes po-pop{0%{transform:translateY(45%) scale(.8) rotateY(70deg)}65%{transform:translateY(-3%) scale(1.04) rotateY(-5deg)}100%{transform:none}}
+@keyframes po-pop-special{0%{transform:translateY(45%) scale(.6) rotateY(80deg);opacity:0}1%{opacity:1}65%{transform:translateY(-3%) scale(1.06) rotateY(-6deg);opacity:1}100%{transform:none;opacity:1}}
+@keyframes po-rise{0%{transform:translateY(25%)}100%{transform:translateY(-38%)}}
 @keyframes po-orb{0%{transform:scale(.2);opacity:0}70%{transform:scale(5);opacity:1}100%{transform:scale(9);opacity:0}}
-@keyframes po-halo-in{to{opacity:.65}}
+@keyframes po-halo-in{to{opacity:.45}}
 @keyframes po-spin{to{rotate:360deg}}
 @keyframes po-ring{0%{transform:translateY(-50%) scale(.2);opacity:1}100%{transform:translateY(-50%) scale(1.9);opacity:0}}
 @keyframes po-spark{0%{opacity:1;transform:translate(-50%,-50%) rotate(var(--a)) translateY(0) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateY(calc(var(--d) * -1)) scale(.4)}}
@@ -314,6 +311,6 @@ const CSS = `
 @keyframes po-badge{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
 @keyframes po-blink{0%,100%{opacity:1}50%{opacity:.45}}
 @keyframes po-dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
-@keyframes po-flash{0%{opacity:.85}100%{opacity:0}}
+@keyframes po-flash{0%{opacity:.5}100%{opacity:0}}
 @keyframes po-flash-soft{0%{opacity:.5}100%{opacity:0}}
 `;

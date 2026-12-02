@@ -100,65 +100,102 @@ function drawFooter(ctx: CanvasRenderingContext2D, year: number, y = H - 34) {
 }
 
 // ── 포토카드 ────────────────────────────────────────────────
-function frameFill(ctx: CanvasRenderingContext2D, rarity: Rarity, color: string, x: number, y: number, w: number, h: number) {
+// 테두리 = 레어도 (일반: 무광 실버 / 레어: 금박 / 플래티넘: 홀로 무지개 포일), 공연 종류 = 왼쪽 위 작은 배지
+function frameFill(ctx: CanvasRenderingContext2D, rarity: Rarity, x: number, y: number, w: number, h: number) {
+  const g = ctx.createLinearGradient(x, y, x + w, y + h);
   if (rarity === 'platinum') {
-    const g = ctx.createLinearGradient(x, y, x + w, y + h);
-    g.addColorStop(0, '#f4f6f8');
-    g.addColorStop(0.22, '#9aa3ad');
-    g.addColorStop(0.42, '#eef3ff');
-    g.addColorStop(0.58, '#c7b8e6');
-    g.addColorStop(0.74, '#a9d6e5');
-    g.addColorStop(1, '#e6e9ee');
+    // 은박 바탕 (위에 무지개 줄무늬·광택·반짝이를 따로 얹음)
+    g.addColorStop(0, '#eceef2');
+    g.addColorStop(0.45, '#a9adb6');
+    g.addColorStop(0.6, '#f4f5f7');
+    g.addColorStop(1, '#9097a2');
     return g;
   }
   if (rarity === 'rare') {
-    const g = ctx.createLinearGradient(x, y, x + w, y + h);
-    g.addColorStop(0, '#f7e3a1');
-    g.addColorStop(0.35, '#c9962e');
-    g.addColorStop(0.6, '#fbe9a8');
-    g.addColorStop(1, '#a8771f');
+    g.addColorStop(0, '#f7e3a3');
+    g.addColorStop(0.5, '#b8893c');
+    g.addColorStop(1, '#fff1c4');
     return g;
   }
-  return color;
+  // 무광 실버그레이
+  g.addColorStop(0, '#dcdce1');
+  g.addColorStop(0.5, '#cfcfd4');
+  g.addColorStop(1, '#bfbfc6');
+  return g;
 }
 
-function drawShine(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, strength: number) {
-  // 대각선 광택 띠
-  const g = ctx.createLinearGradient(x, y, x + w, y + h);
-  g.addColorStop(0, 'rgba(255,255,255,0)');
-  g.addColorStop(0.35, 'rgba(255,255,255,0)');
-  g.addColorStop(0.45, `rgba(255,255,255,${strength})`);
-  g.addColorStop(0.52, 'rgba(255,255,255,0)');
-  g.addColorStop(0.62, `rgba(255,255,255,${strength * 0.6})`);
-  g.addColorStop(0.66, 'rgba(255,255,255,0)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(x, y, w, h);
-}
 
-// 무지개 홀로 포일 (★★ 이상): 대각선 무지개 반복 띠 + 좌상단 하이라이트, color-dodge 합성
-function drawHoloFoil(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, opacity: number) {
-  ctx.save();
-  ctx.globalCompositeOperation = 'color-dodge';
-  ctx.globalAlpha = opacity;
-  // 115° 방향 반복 그라데이션 (캔버스엔 repeating-gradient가 없어 색 정지점을 여러 번 반복)
-  const rad = (115 - 90) * Math.PI / 180;
+// 방향(deg, CSS linear-gradient 기준)에 맞는 그라데이션 선분
+function angledGradient(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, deg: number) {
+  const rad = (deg - 90) * Math.PI / 180;
   const len = w * Math.abs(Math.cos(rad)) + h * Math.abs(Math.sin(rad));
   const cx = x + w / 2, cy = y + h / 2;
   const dx = Math.cos(rad) * len / 2, dy = Math.sin(rad) * len / 2;
-  const g = ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
-  const colors = ['rgba(255,0,128,0.27)', 'rgba(255,215,0,0.27)', 'rgba(0,255,213,0.27)', 'rgba(123,97,255,0.27)'];
-  const cycles = 3;
-  const steps = cycles * colors.length;
-  for (let i = 0; i <= steps; i++) g.addColorStop(i / steps, colors[i % colors.length]);
+  return ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
+}
+
+// 얇은 무지개 줄무늬 (110°, 색당 1.5%) — overlay로 은박에 얹기
+function drawRainbowStripes(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  const colors = ['#ff8fc7', '#ffd977', '#8dffcf', '#84c2ff', '#c7a2ff'];
+  const band = 0.015;
+  const g = angledGradient(ctx, x, y, w, h, 110);
+  let p = 0, i = 0;
+  while (p < 1) {
+    const c = colors[i % colors.length];
+    const end = Math.min(1, p + band);
+    g.addColorStop(p, c);
+    g.addColorStop(end, c);
+    p = end + 0.0001;
+    i++;
+  }
+  ctx.save();
+  // 얇게 색을 한 번 깔고(normal) overlay로 금속 질감과 섞기 — overlay만으로는 은박 위에서 너무 옅음
+  ctx.globalAlpha = 0.6;
   ctx.fillStyle = g;
   ctx.fillRect(x, y, w, h);
-  const rg = ctx.createRadialGradient(x + w * 0.3, y + h * 0.2, 0, x + w * 0.3, y + h * 0.2, Math.max(w, h) * 0.5);
-  rg.addColorStop(0, 'rgba(255,255,255,0.33)');
-  rg.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = rg;
+  ctx.globalCompositeOperation = 'overlay';
+  ctx.globalAlpha = 1;
   ctx.fillRect(x, y, w, h);
   ctx.restore();
+}
+
+// 반짝이: 9px 간격 작은 흰 점 (overlay, 50%)
+function drawSparkles(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'overlay';
+  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  const step = 9;
+  for (let yy = y + step / 2; yy < y + h; yy += step) {
+    for (let xx = x + step / 2; xx < x + w; xx += step) {
+      ctx.beginPath();
+      ctx.arc(xx, yy, 1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+// 대각선 광택 한 줄 (115°) — pos(0~1)로 카드마다 위치를 다르게, screen 합성
+function drawGlare(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, pos: number, strength: number) {
+  const g = angledGradient(ctx, x, y, w, h, 115);
+  const c = Math.min(0.9, Math.max(0.1, pos));
+  g.addColorStop(0, 'rgba(255,255,255,0)');
+  g.addColorStop(Math.max(0, c - 0.09), 'rgba(255,255,255,0)');
+  g.addColorStop(c, `rgba(255,255,255,${strength})`);
+  g.addColorStop(Math.min(1, c + 0.09), 'rgba(255,255,255,0)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+}
+
+// 카드 번호·id로 광택 위치 20~80%
+function glareOf(no: number, id: string) {
+  const seed = Array.from(id).reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, no * 97);
+  return 0.2 + (seed % 600) / 1000;
 }
 
 // 글자 단위로 최대 2줄 (넘치면 말줄임)
@@ -213,9 +250,15 @@ function darken([r, g, b]: [number, number, number], k: number) {
   return `rgb(${Math.round(r * (1 - k))},${Math.round(g * (1 - k))},${Math.round(b * (1 - k))})`;
 }
 
-const STARS: Record<Rarity, number> = { normal: 1, rare: 2, platinum: 3 };
+function luminance([r, g, b]: [number, number, number]) {
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+}
 
-// 트레이딩 카드: 테두리 → 포스터 창 → 아래 이름판(제목 · 날짜/장소 · 카드 번호 · 등급 별)
+// 등급 표시: 일반 ● / 레어 ★ / 플래티넘 ★★
+const RARITY_MARK: Record<Rarity, string> = { normal: '●', rare: '★', platinum: '★★' };
+const RARITY_MARK_COLOR: Record<Rarity, string> = { normal: 'rgba(255,255,255,0.35)', rare: '#f2c75c', platinum: '#d9ccff' };
+
+// 트레이딩 카드: 테두리 → 포스터 창(+종류 배지) → 아래 이름판(제목 · 날짜/장소 · 카드 번호 · 등급)
 export function drawPhotoCard(
   ctx: CanvasRenderingContext2D,
   s: RecapSchedule,
@@ -231,24 +274,39 @@ export function drawPhotoCard(
 
   // 그림자 + 바깥 테두리
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.55)';
-  ctx.shadowBlur = w * 0.08;
-  ctx.shadowOffsetY = w * 0.025;
+  ctx.shadowColor = 'rgba(0,0,0,0.6)';
+  ctx.shadowBlur = w * 0.09;
+  ctx.shadowOffsetY = w * 0.03;
   roundRectPath(ctx, x, y, w, h, r);
-  ctx.fillStyle = frameFill(ctx, rarity, color, x, y, w, h);
+  ctx.fillStyle = frameFill(ctx, rarity, x, y, w, h);
   ctx.fill();
   ctx.restore();
 
-  // 카드 몸체 (어두운 판)
+  // 테두리 재질 (테두리 띠 안에서만): 플래티넘 = 은박 + 얇은 무지개 줄무늬 + 반짝이 + 광택 한 줄,
+  // 레어 = 금박 + 광택 한 줄, 일반 = 무광
   const bx = x + t, by = y + t, bw = w - t * 2, bh = h - t * 2, br = Math.max(3, r * 0.7);
+  if (rarity !== 'normal') {
+    ctx.save();
+    ctx.beginPath();
+    roundRectPath(ctx, x, y, w, h, r);
+    roundRectPath(ctx, bx, by, bw, bh, br);
+    ctx.clip('evenodd');
+    if (rarity === 'platinum') {
+      drawRainbowStripes(ctx, x, y, w, h);
+      drawSparkles(ctx, x, y, w, h);
+    }
+    drawGlare(ctx, x, y, w, h, glareOf(info.no, s.id), rarity === 'platinum' ? 0.75 : 0.6);
+    ctx.restore();
+  }
+
+  // 카드 몸체: 포스터 대표색(없으면 공연 종류 색)을 어둡게
   ctx.save();
   roundRectPath(ctx, bx, by, bw, bh, br);
   ctx.clip();
-  // 카드마다 바탕색: 포스터 대표색(없으면 공연 종류 색)을 어둡게
   const tone = posterTone(poster) ?? hexToRgb(color);
   const body = ctx.createLinearGradient(bx, by, bx, by + bh);
-  body.addColorStop(0, darken(tone, 0.55));
-  body.addColorStop(1, darken(tone, 0.82));
+  body.addColorStop(0, darken(tone, 0.6));
+  body.addColorStop(1, darken(tone, 0.84));
   ctx.fillStyle = body;
   ctx.fillRect(bx, by, bw, bh);
 
@@ -278,16 +336,33 @@ export function drawPhotoCard(
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
     ctx.fillText(s.typeIcon ?? '🎵', wx + ww / 2, wy + wh / 2);
   }
-  // 일반 카드는 은은한 광택만 (홀로는 ★★ 이상 카드 전체에 아래에서)
-  if (rarity === 'normal') drawShine(ctx, wx, wy, ww, wh, 0.07);
+
+  // 왼쪽 위: 공연 종류 작은 배지 (채도 낮춘 색 + 밝기에 맞춘 글자색)
+  if (s.typeName) {
+    const bfs = Math.max(8, Math.round(bw * 0.048));
+    ctx.font = `700 ${bfs}px ${KR}`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    const label = s.typeName;
+    const bwid = ctx.measureText(label).width + bfs * 1.1;
+    const bhgt = bfs * 1.7;
+    const bxp = wx + bfs * 0.55, byp = wy + bfs * 0.55;
+    roundRectPath(ctx, bxp, byp, bwid, bhgt, bhgt / 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = luminance(hexToRgb(color)) > 0.55 ? '#1b1b1f' : '#ffffff';
+    ctx.fillText(label, bxp + bfs * 0.55, byp + bhgt / 2 + 0.5);
+  }
   ctx.restore();
+
   // 창 테두리
-  ctx.strokeStyle = rarity === 'normal' ? color : 'rgba(255,255,255,0.55)';
-  ctx.globalAlpha = rarity === 'normal' ? 0.85 : 1;
+  ctx.strokeStyle = rarity === 'rare' ? 'rgba(242,199,92,0.7)' : rarity === 'platinum' ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.45)';
   ctx.lineWidth = Math.max(1, bw * 0.008);
   roundRectPath(ctx, wx, wy, ww, wh, wr);
   ctx.stroke();
-  ctx.globalAlpha = 1;
 
   // 이름판
   const pad = m;
@@ -311,7 +386,7 @@ export function drawPhotoCard(
   const metaY = plateTop + lines.length * lineH + titleFs * 0.2;
   ctx.fillText(ellipsize(ctx, `${formatDot(s.date)} · ${s.venue}`, textW), bx + pad, metaY);
 
-  // 맨 아래 줄: 카드 번호 / 등급 별
+  // 맨 아래 줄: 카드 번호 / 등급 표시
   const footY = by + bh - pad - smallFs;
   ctx.strokeStyle = 'rgba(255,255,255,0.1)';
   ctx.lineWidth = 1;
@@ -324,34 +399,22 @@ export function drawPhotoCard(
   ctx.fillStyle = 'rgba(255,255,255,0.4)';
   ctx.fillText(`No.${String(info.no).padStart(2, '0')}/${info.total}`, bx + pad, footY);
 
-  const starColor = rarity === 'platinum' ? '#cfe3ff' : rarity === 'rare' ? '#f5c84c' : color;
   ctx.textAlign = 'right';
-  ctx.font = `700 ${smallFs * 1.15}px sans-serif`;
-  ctx.fillStyle = starColor;
-  ctx.fillText('★'.repeat(STARS[rarity]), bx + bw - pad, footY - smallFs * 0.12);
-
+  ctx.font = `700 ${rarity === 'normal' ? smallFs * 0.8 : smallFs * 1.15}px sans-serif`;
+  ctx.fillStyle = RARITY_MARK_COLOR[rarity];
+  ctx.fillText(RARITY_MARK[rarity], bx + bw - pad, footY + (rarity === 'normal' ? smallFs * 0.12 : -smallFs * 0.12));
   ctx.restore();
 
-  // 테두리 두 겹: 색 테두리 안쪽에 얇은 밝은 선 (인쇄물 느낌)
-  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+  // 안쪽 얇은 선 (일반: 진회색 / 레어: 진한 금 / 플래티넘: 흰색)
+  ctx.strokeStyle = rarity === 'rare' ? 'rgba(122,88,24,0.9)' : rarity === 'platinum' ? 'rgba(255,255,255,0.75)' : 'rgba(70,70,78,0.9)';
   ctx.lineWidth = Math.max(1.2, w * 0.007);
   roundRectPath(ctx, bx - 0.5, by - 0.5, bw + 1, bh + 1, br);
   ctx.stroke();
-  // 바깥 가장자리 살짝 어둡게
-  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  // 바깥 1px 진회색 외곽선
+  ctx.strokeStyle = 'rgba(30,30,36,0.85)';
   ctx.lineWidth = 1;
   roundRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r);
   ctx.stroke();
-
-  // ★★ 이상: 카드 전체 무지개 홀로 포일 + 광택
-  if (rarity !== 'normal') {
-    ctx.save();
-    roundRectPath(ctx, x, y, w, h, r);
-    ctx.clip();
-    drawHoloFoil(ctx, x, y, w, h, rarity === 'platinum' ? 0.7 : 0.5);
-    drawShine(ctx, x, y, w, h, rarity === 'platinum' ? 0.16 : 0.1);
-    ctx.restore();
-  }
 }
 
 // ── 카드팩 개봉 연출용 낱장 카드 ─────────────────────────────
@@ -412,10 +475,10 @@ export async function renderBinderPages(result: RecapResult, opts: { year: numbe
     const cols = 4;
     const rows = 3;
 
-    // 바인더 속지 배경
+    // 바인더 속지 배경 (극야 네이비 — 실버 테두리가 고급스럽게 보이게)
     const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#161616');
-    bg.addColorStop(1, '#0b0b0b');
+    bg.addColorStop(0, '#16213a');
+    bg.addColorStop(1, '#0a1122');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 

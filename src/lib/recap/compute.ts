@@ -206,19 +206,20 @@ function pickTitles(t: TitleStats): { title: RecapTitle; badges: RecapTitle[] } 
 }
 
 // ── 공연 종류별 카드 테두리 색 ─────────────────────────────────
+// 채도를 낮추고 밝기 차이를 둬서 색 구분이 어려운 사람도 구분되게 (카드 배지·통계 공통)
 const TYPE_COLORS: { match: RegExp; color: string }[] = [
-  { match: /단독|콘서트/, color: '#E62D2D' },
-  { match: /페스티벌|페벌/, color: '#F59E0B' },
-  { match: /방송/, color: '#3B82F6' },
-  { match: /라디오/, color: '#A855F7' },
-  { match: /특별/, color: '#EC4899' },
-  { match: /콜라보/, color: '#22D3EE' },
-  { match: /온라인/, color: '#94A3B8' },
+  { match: /단독|콘서트/, color: '#A8483F' },   // 어두운 벽돌 레드
+  { match: /페스티벌|페벌/, color: '#E2B862' }, // 밝은 머스터드
+  { match: /방송/, color: '#4E77A6' },          // 중간 블루
+  { match: /라디오/, color: '#B8A7DF' },        // 밝은 라벤더
+  { match: /특별/, color: '#C2668A' },          // 중간 로즈
+  { match: /콜라보/, color: '#6FB7AE' },        // 중간 밝은 민트
+  { match: /온라인/, color: '#7C8590' },        // 회색
 ];
 
 export function typeColor(typeName: string | null): string {
-  if (!typeName) return '#9CA3AF';
-  return TYPE_COLORS.find(t => t.match.test(typeName))?.color ?? '#9CA3AF';
+  if (!typeName) return '#8A8F98';
+  return TYPE_COLORS.find(t => t.match.test(typeName))?.color ?? '#8A8F98';
 }
 
 const WEEKDAYS_KO = ['일', '월', '화', '수', '목', '금', '토'];
