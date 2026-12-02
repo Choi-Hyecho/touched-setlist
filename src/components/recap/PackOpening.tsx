@@ -92,7 +92,7 @@ export default function PackOpening({
   const open = () => {
     if (phase !== 'ready') return;
     setPhase('opening');
-    timer.current = setTimeout(() => { setPhase('reveal'); setIdx(0); }, 950);
+    timer.current = setTimeout(() => { setPhase('reveal'); setIdx(0); }, 560);
   };
 
   const onStageTap = () => {
@@ -117,17 +117,18 @@ export default function PackOpening({
       <div className="po-stage" onClick={onStageTap}>
         {/* 카드팩 */}
         {(phase === 'packing' || phase === 'ready' || phase === 'opening') && (
-          <div className={`po-pack po-pack-${phase}`}>
-            <div className="po-pack-top" />
-            <div className="po-pack-body">
-              <div className="po-pack-inner">
-                <div className="po-pack-logo">RECAP<span>.</span></div>
-                <div className="po-pack-sub">TOUCHED <b>{year}</b></div>
-                <div className="po-pack-count">{total} CARDS</div>
-              </div>
-              <div className="po-pack-sheen" />
+          // 카드 뒷면
+          <div className={`po-back po-back-${phase}`}>
+            <div className="po-back-panel">
+              <div className="po-back-pattern" />
+              <div className="po-back-ring" />
+              <div className="po-back-recap">RECAP<span>.</span></div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/recap/touched-logo.png" alt="TOUCHED" className="po-back-logo" draggable={false} />
+              <div className="po-back-year">{year}</div>
+              <div className="po-back-count">{total} CARDS</div>
             </div>
-            {phase === 'opening' && <div className="po-rise" />}
+            <div className="po-back-sheen" />
           </div>
         )}
 
@@ -226,26 +227,26 @@ const CSS = `
   background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
 .po-stage{position:relative;width:min(68vw,280px);aspect-ratio:340/500;display:flex;align-items:center;justify-content:center;cursor:pointer;perspective:900px}
 
-/* 팩 */
-.po-pack{position:absolute;inset:4% 6%;display:flex;flex-direction:column;filter:drop-shadow(0 24px 40px rgba(0,0,0,.6))}
-.po-pack-top,.po-pack-body{background:linear-gradient(125deg,#e9edf2 0%,#9aa3ad 18%,#f7f9ff 34%,#c7b8e6 50%,#a9d6e5 66%,#eef1f5 82%,#9aa3ad 100%);background-size:100% 100%}
-.po-pack-top{height:13%;border-radius:10px 10px 0 0;clip-path:polygon(0 0,100% 0,100% 80%,95% 100%,90% 80%,85% 100%,80% 80%,75% 100%,70% 80%,65% 100%,60% 80%,55% 100%,50% 80%,45% 100%,40% 80%,35% 100%,30% 80%,25% 100%,20% 80%,15% 100%,10% 80%,5% 100%,0 80%)}
-.po-pack-top{position:relative;z-index:3}
-.po-pack-body{position:relative;z-index:2;flex:1;margin-top:-1px;border-radius:0 0 12px 12px;overflow:hidden}
-.po-pack-inner{position:absolute;inset:7% 8%;border-radius:10px;background:linear-gradient(160deg,#1a1a1c,#0b0b0c);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
-  box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
-.po-pack-logo{font:800 42px Montserrat,sans-serif;color:#fff;line-height:1}
-.po-pack-logo span{color:#E62D2D}
-.po-pack-sub{font:800 15px Montserrat,sans-serif;color:rgba(255,255,255,.9);letter-spacing:.06em}
-.po-pack-sub b{color:rgba(255,255,255,.45);font-weight:500;font-family:'JetBrains Mono',monospace;margin-left:4px}
-.po-pack-count{margin-top:14px;padding:4px 10px;border-radius:999px;font:700 11px 'JetBrains Mono',monospace;color:#fff;background:#E62D2D}
-.po-pack-sheen{position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.55) 45%,transparent 60%);transform:translateX(-120%);animation:po-sheen 2.2s ease-in-out infinite}
-.po-pack-packing{animation:po-float 2.4s ease-in-out infinite}
-.po-pack-ready{animation:po-bounce 1.1s ease-in-out infinite}
-.po-pack-opening .po-pack-top{animation:po-tear .5s cubic-bezier(.3,.7,.4,1) forwards}
-.po-pack-opening .po-pack-body{animation:po-drop .6s .35s ease-in forwards}
-.po-rise{position:absolute;left:12%;right:12%;top:10%;height:72%;z-index:1;border-radius:12px;background:linear-gradient(135deg,#dcdce1,#bfbfc6);box-shadow:inset 0 0 0 6px #cfcfd4,inset 0 0 0 8px rgba(70,70,78,.9),0 10px 24px rgba(0,0,0,.5);animation:po-rise .75s .2s cubic-bezier(.2,.8,.3,1) both}
-
+/* 카드 뒷면 */
+.po-back{position:absolute;inset:3.5% 6%;border-radius:16px;padding:4.5%;box-sizing:border-box;overflow:hidden;
+  background:linear-gradient(135deg,#e2e2e7 0%,#cfcfd4 45%,#bdbdc4 100%);
+  box-shadow:0 26px 50px rgba(0,0,0,.6),inset 0 0 0 1px rgba(30,30,36,.85),inset 0 0 0 3px rgba(255,255,255,.35)}
+.po-back-panel{position:relative;height:100%;border-radius:11px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  background:radial-gradient(ellipse at 50% 46%,#2c2c33 0%,#17171b 62%,#0f0f12 100%);box-shadow:inset 0 0 0 1.5px rgba(70,70,78,.95),inset 0 0 0 7px #141417,inset 0 0 0 8px rgba(255,255,255,.08)}
+.po-back-pattern{position:absolute;inset:0;opacity:.9;
+  background:repeating-linear-gradient(45deg,rgba(255,255,255,.03) 0 1px,transparent 1px 11px),repeating-linear-gradient(-45deg,rgba(255,255,255,.03) 0 1px,transparent 1px 11px)}
+.po-back-ring{position:absolute;left:50%;top:50%;width:82%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
+  border:1px solid rgba(255,255,255,.12);box-shadow:0 0 0 12px rgba(255,255,255,.02),inset 0 0 40px rgba(230,45,45,.12)}
+.po-back-recap{position:relative;font:800 30px Montserrat,sans-serif;color:#fff;letter-spacing:.06em;line-height:1}
+.po-back-recap span{color:#E62D2D}
+.po-back-logo{position:relative;width:76%;height:auto;filter:drop-shadow(0 2px 10px rgba(0,0,0,.6))}
+.po-back-year{position:relative;font:500 18px 'JetBrains Mono',monospace;color:rgba(255,255,255,.55);letter-spacing:.35em;padding-left:.35em;line-height:1}
+.po-back-count{position:absolute;bottom:6%;font:700 9px 'JetBrains Mono',monospace;color:rgba(255,255,255,.35);letter-spacing:.25em}
+.po-back-sheen{position:absolute;inset:0;border-radius:inherit;pointer-events:none;mix-blend-mode:screen;
+  background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.32) 47%,transparent 58%);background-size:250% 100%;animation:po-back-sheen 2.8s ease-in-out infinite}
+.po-back-packing{animation:po-float 2.4s ease-in-out infinite}
+.po-back-ready{animation:po-bounce 1.1s ease-in-out infinite}
+.po-back-opening{animation:po-flip .55s cubic-bezier(.5,0,.75,0) forwards}
 /* 카드 */
 .po-card{position:absolute;inset:0;z-index:20;animation:po-pop .32s cubic-bezier(.2,.9,.3,1.25) both}
 .po-card-img{position:relative;width:100%;height:100%;object-fit:contain;z-index:2}
@@ -290,15 +291,12 @@ const CSS = `
 .po-flash{position:fixed;inset:0;z-index:70;background:#fff;pointer-events:none;opacity:0;animation:po-flash .7s .38s ease-out}
 .po-flash-soft{animation:po-flash-soft .6s .3s ease-out}
 
+@keyframes po-back-sheen{0%{background-position:150% 0}60%,100%{background-position:-60% 0}}
+@keyframes po-flip{0%{transform:rotateY(0) scale(1)}100%{transform:rotateY(90deg) scale(1.08)}}
 @keyframes po-float{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-12px) rotate(1.5deg)}}
 @keyframes po-bounce{0%,100%{transform:translateY(0) scale(1)}30%{transform:translateY(-16px) scale(1.03) rotate(-2deg)}60%{transform:translateY(0) scale(.98) rotate(1.5deg)}}
-@keyframes po-sheen{0%{transform:translateX(-120%)}60%,100%{transform:translateX(120%)}}
-@keyframes po-tear{to{transform:translate(40%,-260%) rotate(28deg);opacity:0}}
-@keyframes po-drop{0%{transform:translateY(0)}20%{transform:translateY(-4%)}100%{transform:translateY(120%) rotate(-6deg);opacity:0}}
-@keyframes po-glow{0%{opacity:0;transform:scale(.4)}35%{opacity:1;transform:scale(1.3)}100%{opacity:0;transform:scale(2.2)}}
 @keyframes po-pop{0%{transform:translateY(45%) scale(.8) rotateY(70deg)}65%{transform:translateY(-3%) scale(1.04) rotateY(-5deg)}100%{transform:none}}
 @keyframes po-pop-special{0%{transform:translateY(45%) scale(.6) rotateY(80deg);opacity:0}1%{opacity:1}65%{transform:translateY(-3%) scale(1.06) rotateY(-6deg);opacity:1}100%{transform:none;opacity:1}}
-@keyframes po-rise{0%{transform:translateY(25%)}100%{transform:translateY(-38%)}}
 @keyframes po-orb{0%{transform:scale(.2);opacity:0}70%{transform:scale(5);opacity:1}100%{transform:scale(9);opacity:0}}
 @keyframes po-halo-in{to{opacity:.45}}
 @keyframes po-spin{to{rotate:360deg}}
